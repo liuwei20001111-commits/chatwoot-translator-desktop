@@ -5,6 +5,7 @@ const LANGS = [
 ];
 let config = { baseUrl:'', token:'', accountId:'1', engine:'google', key:'', libreUrl:'https://libretranslate.com', myLang:'zh-CN', customerLang:'en', auto:true, notify:true };
 let conversations = [], activeConversation = null, knownMessageIds = new Set(), pollTimer = null;
+let accountAgents = [], accountTeams = [];
 let chatSocket = null, socketReconnectTimer = null, socketReconnectAttempt = 0, socketStopped = false, socketSubscribed = false;
 let userPubsubToken = '', currentUserId = null, messagesLoading = false, messagesRefreshQueued = false;
 const unreadCounts = Object.create(null), handledRealtimeMessageIds = new Set();
@@ -77,6 +78,29 @@ async function loadConversations() {
   conversations = data.data?.payload || data.payload || [];
   renderConversations();
 }
+
+function collectionFromResponse(data){
+  if(Array.isArray(data))return data;
+  if(Array.isArray(data?.data))return data.data;
+  if(Array.isArray(data?.payload))return data.payload;
+  if(Array.isArray(data?.data?.payload))return data.data.payload;
+  return [];
+}
+async function loadAssignees(){
+  const [agentsResponse,teamsResponse]=await Promise.all([
+    api('/api/v1/accounts/'+encodeURIComponent(config.accountId)+'/agents'),
+    api('/api/v1/accounts/'+encodeURIComponent(config.accountId)+'/teams')
+  ]);
+  accountAgents=collectionFromResponse(agentsResponse);
+  accountTeams=collectionFromResponse(teamsResponse);
+  const agentSelect=$('assigneeId'),teamSelect=$('teamId');
+  agentSelect.innerHTML='<option value="">不指定客服</option>'+accountAgents.map(a=>{
+    const label=a.name||a.available_name||a.email||('客服 #'+a.id);
+    return '<option value="'+escapeHtml(a.id)+'">'+escapeHtml(label)+'</option>';
+  }).join('');
+  teamSelect.innerHTML='<option value="">不指定团队</option>'+accountTeams.map(t=>'<option value="'+escapeHtml(t.id)+'">'+escapeHtml(t.name||('团队 #'+t.id))+'</option>').join('');
+  agentSelect.disabled=false;teamSelect.disabled=false;
+}
 async function selectConversation(id) {
   activeConversation = conversations.find(c=>c.id===id); if (!activeConversation) return;
   detectedCustomerLang = null;
@@ -85,9 +109,10 @@ async function selectConversation(id) {
   $('conversationTitle').textContent = activeConversation.meta?.sender?.name || activeConversation.contact?.name || '会话 #'+id;
   $('conversationMeta').textContent = 'Conversation ID: '+id;
   $('conversationActionStatus').value = activeConversation.status || 'open';
-  $('assigneeId').value = activeConversation.meta?.assignee?.id || '';
-  $('teamId').value = activeConversation.meta?.team?.id || '';
-  $('conversationActionStatus').disabled = false; $('updateStatusBtn').disabled = false; $('assigneeId').disabled = false; $('teamId').disabled = false; $('assignConversationBtn').disabled = false;
+  $('assigneeId').value = activeConversation.meta?.assignee?.id || activeConversation.assignee_id || '';
+  $('teamId').value = activeConversation.meta?.team?.id || activeConversation.team_id || '';
+  $('conversationPriority').value = activeConversation.priority || '';
+  $('conversationActionStatus').disabled = false; $('updateStatusBtn').disabled = false; $('assigneeId').disabled = accountAgents.length===0; $('teamId').disabled = accountTeams.length===0; $('assignConversationBtn').disabled = false; $('conversationPriority').disabled = false; $('updatePriorityBtn').disabled = false;
   renderContactLanguage();
   $('replyText').disabled = false; $('sendBtn').disabled = false; $('sendTranslatedBtn').disabled = false; $('translatedReply').disabled = false; $('previewTranslationBtn').disabled = false; $('refreshMessagesBtn').disabled = false;
   renderConversations(); await loadMessages();
@@ -204,7 +229,7 @@ $('connectBtn').addEventListener('click', async () => {
   $('messages').innerHTML = '<div class="welcome">正在连接工作区…</div>';
   $('conversationTitle').textContent = '选择一个会话'; $('conversationMeta').textContent = '会话消息将在这里显示';
   $('replyText').disabled = true; $('translatedReply').disabled = true; $('sendBtn').disabled = true; $('sendTranslatedBtn').disabled = true; $('retrySendBtn').disabled = true;
-  $('conversationActionStatus').disabled = true; $('updateStatusBtn').disabled = true; $('assigneeId').disabled = true; $('teamId').disabled = true; $('assignConversationBtn').disabled = true;
+  $('conversationActionStatus').disabled = true; $('updateStatusBtn').disabled = true; $('assigneeId').disabled = true; $('teamId').disabled = true; $('assignConversationBtn').disabled = true; $('conversationPriority').disabled = true; $('updatePriorityBtn').disabled = true;
   setStatus('正在连接…');
   config.baseUrl = $('baseUrl').value.trim(); config.token = $('apiToken').value.trim(); config.accountId = $('accountId').value.trim();
   if (!config.baseUrl || !config.token || !config.accountId) return alert('请填写 Chatwoot 地址、Account ID 和 API Token');
@@ -214,6 +239,7 @@ $('connectBtn').addEventListener('click', async () => {
     const profile=await api('/api/v1/profile');
     setStatus('已连接',true);
     await startRealtime(profile);
+    try{await loadAssignees();}catch(e){console.error('Unable to load agents/teams:',e);$('sendStatus').textContent='客服/团队名单读取失败：'+e.message;}
     $('loadConversationsBtn').disabled = false;
     $('conversationSearch').disabled = false; $('conversationStatus').disabled = false; $('quickReplySelect').disabled = false; $('addQuickReplyBtn').disabled = false;
     await loadConversations();
@@ -309,22 +335,37 @@ $('updateStatusBtn')?.addEventListener('click',async()=>{
 });
 $('assignConversationBtn')?.addEventListener('click',async()=>{
   if(!activeConversation)return;
-  const assigneeRaw=$('assigneeId').value.trim(), teamRaw=$('teamId').value.trim();
-  if(!assigneeRaw&&!teamRaw)return alert('请至少填写客服 ID 或团队 ID。');
-  if((assigneeRaw&&!/^\d+$/.test(assigneeRaw))||(teamRaw&&!/^\d+$/.test(teamRaw)))return alert('客服 ID 和团队 ID 必须是数字。');
-  const body={};
-  if(assigneeRaw)body.assignee_id=Number(assigneeRaw);
-  if(teamRaw)body.team_id=Number(teamRaw);
+  const assigneeRaw=$('assigneeId').value, teamRaw=$('teamId').value;
+  if(assigneeRaw&&teamRaw)return alert('Chatwoot 分配接口在同时提供客服 ID 时会忽略团队 ID。请只选择客服或团队其中一项，再执行分配。');
+  if(!assigneeRaw&&!teamRaw)return alert('请先选择要分配的客服或团队。');
+  const body=assigneeRaw?{assignee_id:Number(assigneeRaw)}:{team_id:Number(teamRaw)};
   const id=activeConversation.id;
   $('assignConversationBtn').disabled=true;
   try{
     await api('/api/v1/accounts/'+encodeURIComponent(config.accountId)+'/conversations/'+id+'/assignments','POST',body);
     await loadConversations();
     activeConversation=conversations.find(c=>Number(c.id)===Number(id))||activeConversation;
+    $('assigneeId').value=activeConversation.meta?.assignee?.id||'';
+    $('teamId').value=activeConversation.meta?.team?.id||'';
     $('sendStatus').textContent='会话分配已更新';
     $('conversationMeta').textContent='Conversation ID: '+id+' · 分配已更新';
   }catch(e){alert('分配会话失败：'+e.message);}
   finally{$('assignConversationBtn').disabled=!activeConversation;}
+});
+$('updatePriorityBtn')?.addEventListener('click',async()=>{
+  if(!activeConversation)return;
+  const priority=$('conversationPriority').value||null;
+  const id=activeConversation.id;
+  $('updatePriorityBtn').disabled=true;
+  try{
+    await api('/api/v1/accounts/'+encodeURIComponent(config.accountId)+'/conversations/'+id+'/toggle_priority','POST',{priority});
+    const item=conversations.find(c=>Number(c.id)===Number(id));
+    if(item)item.priority=priority;
+    if(activeConversation?.id===id)activeConversation.priority=priority;
+    $('sendStatus').textContent=priority?'会话优先级已更新':'已清除会话优先级';
+    renderConversations();
+  }catch(e){alert('更新优先级失败：'+e.message);}
+  finally{$('updatePriorityBtn').disabled=!activeConversation;}
 });
 
 async function sendMessageContent(content, conversationId, source){
