@@ -5,7 +5,7 @@ Windows 10/11 x64 desktop MVP built with Electron.
 ## Current MVP scope
 
 - Connect to a Chatwoot instance using its base URL and API access token.
-- Load conversations and messages from Chatwoot account ID **1**.
+- Load conversations and messages from a configurable Chatwoot account ID (defaults to **1**).
 - Send outgoing messages.
 - Optional two-way translation for displayed messages.
 - Translation providers: Google Cloud Translation v2, DeepL API, and LibreTranslate.
@@ -15,7 +15,7 @@ Windows 10/11 x64 desktop MVP built with Electron.
 ## Important limitations
 
 - This is an early MVP, not a production-ready client.
-- The Chatwoot account ID is currently fixed to `1`; multi-account selection is not implemented.
+- The Chatwoot account ID can now be entered in the connection panel. Multiple saved Chatwoot workspaces/accounts and one-click switching are not implemented yet.
 - Message synchronization uses 15-second polling, not a WebSocket push connection.
 - Chatwoot credentials and translation keys are held in renderer memory only; they are not persisted. Re-enter them after restarting.
 - Language direction is configured globally, not detected per contact.
