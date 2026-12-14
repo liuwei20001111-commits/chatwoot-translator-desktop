@@ -5,6 +5,9 @@ const LANGS = [
 ];
 let config = { baseUrl:'', token:'', accountId:'1', engine:'google', key:'', libreUrl:'https://libretranslate.com', myLang:'zh-CN', customerLang:'en', auto:true, notify:true };
 let conversations = [], activeConversation = null, knownMessageIds = new Set(), pollTimer = null;
+const contactLanguages = JSON.parse(localStorage.getItem('cw-contact-languages') || '{}');
+function langKey(){return config.accountId+':'+(activeConversation?activeConversation.id:'');}
+function customerLang(){return contactLanguages[langKey()]||config.customerLang;}
 for (const id of ['myLang','customerLang']) {
   $(id).innerHTML = LANGS.map(([v,n]) => `<option value="${v}">${n}</option>`).join('');
 }
@@ -65,6 +68,7 @@ async function selectConversation(id) {
   knownMessageIds.clear();
   $('conversationTitle').textContent = activeConversation.meta?.sender?.name || activeConversation.contact?.name || '会话 #'+id;
   $('conversationMeta').textContent = 'Conversation ID: '+id;
+  renderContactLanguage();
   $('replyText').disabled = false; $('sendBtn').disabled = false; $('sendTranslatedBtn').disabled = false; $('translatedReply').disabled = false; $('previewTranslationBtn').disabled = false; $('refreshMessagesBtn').disabled = false;
   renderConversations(); await loadMessages();
 }
