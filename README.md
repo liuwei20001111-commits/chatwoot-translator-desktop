@@ -15,10 +15,11 @@ Windows 10/11 x64 desktop MVP built with Electron.
 ## Important limitations
 
 - This is an early MVP, not a production-ready client.
-- The Chatwoot account ID can now be entered in the connection panel. Multiple saved Chatwoot workspaces/accounts and one-click switching are not implemented yet.
+- Multiple Chatwoot profiles can be saved, loaded, and deleted from the connection panel. Profile tokens are encrypted with Electron safeStorage on the local device.
 - Message synchronization uses 15-second polling, not a WebSocket push connection.
 - Chatwoot connection profiles can be saved locally; tokens are encrypted with Electron safeStorage (Windows uses OS-backed credential protection). Unsaved tokens remain in memory only. Translation-provider API keys are still not persisted.
-- Language direction is configured globally, not detected per contact.
+- Incoming translation can use automatic source-language detection with Google Cloud Translation or DeepL. A manual customer-language override can be saved per conversation on this device. LibreTranslate supports automatic source input, but this MVP does not show a detected-language label for that provider.
+- Replies can be translated into an editable preview before sending, with separate Send Original and Send Translation actions.
 - API response shapes and permissions vary by Chatwoot deployment. Validate against your own instance before operational use.
 - Do not expose API tokens or translation keys in screenshots or public issue reports.
 
