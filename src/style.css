@@ -8,3 +8,5 @@
 #conversationSearch{width:100%;margin:8px 0;padding:9px 10px;border:1px solid #d8deea;border-radius:8px;font:inherit}.quick-reply-tools{display:flex;align-items:end;gap:8px;margin:8px 0}.quick-reply-tools label{flex:1;font-size:11px;color:#64748b}.quick-reply-tools select{display:block;width:100%;margin-top:5px;padding:8px;border:1px solid #d8deea;border-radius:8px;background:#fff}.quick-reply-tools button{white-space:nowrap}
 
 .send-status{display:block;max-width:260px;font-size:11px;color:#64748b;line-height:1.4}.send-status.sending{color:#2563eb}.send-status.success{color:#15803d}.send-status.failed{color:#b91c1c}.composer-bottom{flex-wrap:wrap}.composer-bottom button:disabled{opacity:.55;cursor:not-allowed}
+
+.key-actions{grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}.key-actions button{width:100%;margin-top:0}.key-status{display:block;color:#64748b;font-size:11px;margin:6px 0 10px}
