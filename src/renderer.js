@@ -44,7 +44,7 @@ async function translateDetails(text, source, target) {
       const r=await window.desktop.request({url:free?'https://api-free.deepl.com/v2/translate':'https://api.deepl.com/v2/translate',method:'POST',headers:{Authorization:'DeepL-Auth-Key '+config.key,'Content-Type':'application/json'},body:body});
       const item=r.translations?.[0]||{}; return {text:item.text||text,detected:item.detected_source_language?.toLowerCase()||null};
     }
-    const r=await window.desktop.request({url:config.libreUrl.replace(/\\/$/,'')+'/translate',method:'POST',headers:{'Content-Type':'application/json'},body:{q:text,source:source==='auto'?'auto':source,target:target,format:'text'}});
+    const r=await window.desktop.request({url:config.libreUrl.replace(/\/$/,'')+'/translate',method:'POST',headers:{'Content-Type':'application/json'},body:{q:text,source:source==='auto'?'auto':source,target:target,format:'text'}});
     return {text:r.translatedText||text,detected:null};
   }catch(e){console.error('Translation failed:',e);return {text:'翻译失败：'+e.message,detected:null};}
 }
