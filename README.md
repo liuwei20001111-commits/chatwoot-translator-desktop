@@ -55,3 +55,7 @@ This MVP uses Electron context isolation and a preload bridge. Use HTTPS for Cha
 Google Cloud Translation and DeepL API keys can be saved separately using Electron `safeStorage` encryption on the local device. Keys are stored in the app user-data directory in an encrypted file, can be removed from the settings panel, and are not included in exported quick replies or Chatwoot account profiles. LibreTranslate does not require a key in this setting.
 
 Saved workspace selection now switches the active Chatwoot account directly and clears the previous account's selected conversation before reconnecting, preventing old conversation context from being shown under the new account.
+
+
+### Conversation operations
+The conversation header provides status changes (`open`, `pending`, `resolved`) through Chatwoot's `toggle_status` endpoint, plus assignment to an agent and/or team through the account conversation assignments endpoint. Enter the numeric agent/team IDs from your Chatwoot workspace. Translation preview failures are surfaced as errors and are not silently presented as valid translations; failed preview text is blocked from sending until the user edits it.
