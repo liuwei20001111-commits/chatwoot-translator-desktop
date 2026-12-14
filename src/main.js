@@ -39,8 +39,13 @@ function createWindow() {
     title: 'Chatwoot Translator Desktop',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
-      contextIsolation: true, nodeIntegration: false, sandbox: true
+      contextIsolation: true, nodeIntegration: false, sandbox: true, webviewTag: true
     }
+  });
+  win.webContents.on('will-attach-webview', (event, webPreferences, params) => {
+    let target; try { target = new URL(params.src || 'https://app.chatwoot.com'); } catch { event.preventDefault(); return; }
+    if (target.protocol !== 'https:') { event.preventDefault(); return; }
+    webPreferences.nodeIntegration = false; webPreferences.contextIsolation = true; webPreferences.sandbox = true; webPreferences.webSecurity = true;
   });
   win.loadFile(path.join(__dirname, 'index.html'));
 }
