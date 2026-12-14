@@ -218,9 +218,15 @@ function renderQuickReplies(){
   select.innerHTML='<option value="">选择快捷回复</option>'+quickReplies.map((item,i)=>'<option value="'+i+'">'+escapeHtml(item.title)+'</option>').join('');
 }
 function manageQuickReplies(){
-  const action=prompt('输入操作：add 添加模板，delete 删除模板，cancel 取消','add');
+  const action=prompt('输入操作：add 添加，delete 删除，import 导入 JSON，export 导出 JSON，cancel 取消','add');
   if(!action||action==='cancel')return;
-  if(action==='add'){
+  if(action==='export'){
+    prompt('复制以下 JSON 备份快捷回复模板：',JSON.stringify(quickReplies,null,2)); return;
+  }else if(action==='import'){
+    const raw=prompt('粘贴快捷回复 JSON：'); if(!raw)return;
+    try{const parsed=JSON.parse(raw);if(!Array.isArray(parsed)||parsed.some(x=>!x||typeof x.title!=='string'||typeof x.content!=='string'))throw new Error('格式不正确');quickReplies=parsed;}
+    catch(e){return alert('导入失败：'+e.message);}
+  }else if(action==='add'){
     const title=prompt('模板名称，例如：欢迎语'); if(!title)return;
     const content=prompt('模板内容：'); if(!content)return;
     quickReplies.push({title:title.trim(),content:content.trim()});
@@ -230,7 +236,7 @@ function manageQuickReplies(){
     const n=Number(prompt('输入要删除的模板编号：\n'+list));
     if(!Number.isInteger(n)||n<1||n>quickReplies.length)return;
     quickReplies.splice(n-1,1);
-  }else{return alert('请输入 add、delete 或 cancel。');}
+  }else{return alert('请输入 add、delete、import、export 或 cancel。');}
   localStorage.setItem('cw-quick-replies',JSON.stringify(quickReplies)); renderQuickReplies();
 }
 $('quickReplySelect')?.addEventListener('change',e=>{
