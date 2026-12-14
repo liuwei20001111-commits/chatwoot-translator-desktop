@@ -84,6 +84,10 @@ async function selectConversation(id) {
   knownMessageIds.clear();
   $('conversationTitle').textContent = activeConversation.meta?.sender?.name || activeConversation.contact?.name || '会话 #'+id;
   $('conversationMeta').textContent = 'Conversation ID: '+id;
+  $('conversationActionStatus').value = activeConversation.status || 'open';
+  $('assigneeId').value = activeConversation.meta?.assignee?.id || '';
+  $('teamId').value = activeConversation.meta?.team?.id || '';
+  $('conversationActionStatus').disabled = false; $('updateStatusBtn').disabled = false; $('assigneeId').disabled = false; $('teamId').disabled = false; $('assignConversationBtn').disabled = false;
   renderContactLanguage();
   $('replyText').disabled = false; $('sendBtn').disabled = false; $('sendTranslatedBtn').disabled = false; $('translatedReply').disabled = false; $('previewTranslationBtn').disabled = false; $('refreshMessagesBtn').disabled = false;
   renderConversations(); await loadMessages();
@@ -286,6 +290,42 @@ $('addQuickReplyBtn')?.addEventListener('click',manageQuickReplies);
 renderQuickReplies();
 
 $('refreshMessagesBtn').addEventListener('click',()=>loadMessages().catch(e=>alert(e.message)));
+
+$('updateStatusBtn')?.addEventListener('click',async()=>{
+  if(!activeConversation)return;
+  const status=$('conversationActionStatus').value;
+  const id=activeConversation.id;
+  $('updateStatusBtn').disabled=true;
+  try{
+    await api('/api/v1/accounts/'+encodeURIComponent(config.accountId)+'/conversations/'+id+'/toggle_status','POST',{status});
+    const item=conversations.find(c=>Number(c.id)===Number(id));
+    if(item)item.status=status;
+    if(activeConversation?.id===id)activeConversation.status=status;
+    renderConversations();
+    $('sendStatus').textContent='会话状态已更新';
+  }catch(e){alert('更新会话状态失败：'+e.message);}
+  finally{$('updateStatusBtn').disabled=!activeConversation;}
+});
+$('assignConversationBtn')?.addEventListener('click',async()=>{
+  if(!activeConversation)return;
+  const assigneeRaw=$('assigneeId').value.trim(), teamRaw=$('teamId').value.trim();
+  if(!assigneeRaw&&!teamRaw)return alert('请至少填写客服 ID 或团队 ID。');
+  if((assigneeRaw&&!/^\d+$/.test(assigneeRaw))||(teamRaw&&!/^\d+$/.test(teamRaw)))return alert('客服 ID 和团队 ID 必须是数字。');
+  const body={};
+  if(assigneeRaw)body.assignee_id=Number(assigneeRaw);
+  if(teamRaw)body.team_id=Number(teamRaw);
+  const id=activeConversation.id;
+  $('assignConversationBtn').disabled=true;
+  try{
+    await api('/api/v1/accounts/'+encodeURIComponent(config.accountId)+'/conversations/'+id+'/assignments','POST',body);
+    await loadConversations();
+    activeConversation=conversations.find(c=>Number(c.id)===Number(id))||activeConversation;
+    $('sendStatus').textContent='会话分配已更新';
+    $('conversationMeta').textContent='Conversation ID: '+id+' · 分配已更新';
+  }catch(e){alert('分配会话失败：'+e.message);}
+  finally{$('assignConversationBtn').disabled=!activeConversation;}
+});
+
 async function sendMessageContent(content, conversationId, source){
   if(sendingMessage)return;
   sendingMessage=true;
