@@ -10,7 +10,7 @@ let userPubsubToken = '', currentUserId = null, messagesLoading = false, message
 const unreadCounts = Object.create(null), handledRealtimeMessageIds = new Set();
 const contactLanguages = JSON.parse(localStorage.getItem('cw-contact-languages') || '{}');
 let quickReplies = JSON.parse(localStorage.getItem('cw-quick-replies') || '[]');
-let failedSend = null, sendingMessage = false;
+let failedSend = null, sendingMessage = false, previewTranslationFailed = false;
 function langKey(){return config.accountId+':'+(activeConversation?activeConversation.id:'');}
 let detectedCustomerLang = null;
 function customerLang(){return contactLanguages[langKey()]||detectedCustomerLang||config.customerLang;}
@@ -52,7 +52,7 @@ async function translateDetails(text, source, target) {
     }
     const r=await window.desktop.request({url:config.libreUrl.replace(/\/$/,'')+'/translate',method:'POST',headers:{'Content-Type':'application/json'},body:{q:text,source:source==='auto'?'auto':source,target:target,format:'text'}});
     return {text:r.translatedText||text,detected:null};
-  }catch(e){console.error('Translation failed:',e);return {text:'翻译失败：'+e.message,detected:null};}
+  }catch(e){console.error('Translation failed:',e);return {text:'翻译失败：'+e.message,detected:null,error:e.message};}
 }
 async function translate(text,source,target){return (await translateDetails(text,source,target)).text;}
 
@@ -204,6 +204,7 @@ $('connectBtn').addEventListener('click', async () => {
   $('messages').innerHTML = '<div class="welcome">正在连接工作区…</div>';
   $('conversationTitle').textContent = '选择一个会话'; $('conversationMeta').textContent = '会话消息将在这里显示';
   $('replyText').disabled = true; $('translatedReply').disabled = true; $('sendBtn').disabled = true; $('sendTranslatedBtn').disabled = true; $('retrySendBtn').disabled = true;
+  $('conversationActionStatus').disabled = true; $('updateStatusBtn').disabled = true; $('assigneeId').disabled = true; $('teamId').disabled = true; $('assignConversationBtn').disabled = true;
   setStatus('正在连接…');
   config.baseUrl = $('baseUrl').value.trim(); config.token = $('apiToken').value.trim(); config.accountId = $('accountId').value.trim();
   if (!config.baseUrl || !config.token || !config.accountId) return alert('请填写 Chatwoot 地址、Account ID 和 API Token');
@@ -389,11 +390,17 @@ $('contactLanguage')?.addEventListener('change',e=>{
 async function previewTranslation(){
   const text=$('replyText').value.trim(); if(!text)return alert('请先输入回复内容。');
   applySettings(); const result=await translateDetails(text,config.myLang,customerLang());
-  $('translatedReply').value=result.text; $('translationPreview').textContent='译文已生成，可手动修改。';
+  previewTranslationFailed=Boolean(result.error);
+  $('translatedReply').value=result.text;
+  $('translationPreview').textContent=result.error?'翻译失败，请检查 API Key、网络或服务额度后重试。':'译文已生成，可手动修改。';
+  $('sendStatus').textContent=result.error?'翻译失败：'+result.error:'翻译完成';
+  $('sendStatus').className=result.error?'send-status failed':'send-status success';
 }
 $('previewTranslationBtn')?.addEventListener('click',()=>previewTranslation().catch(e=>alert('翻译失败：'+e.message)));
+$('translatedReply')?.addEventListener('input',()=>{previewTranslationFailed=false;});
 $('sendTranslatedBtn')?.addEventListener('click',async()=>{
   const content=$('translatedReply').value.trim(); if(!content)return alert('请先生成或填写译文。');
+  if(previewTranslationFailed)return alert('当前译文生成失败，请重新翻译，或手动修改译文后再发送。');
   if(!activeConversation)return;
   await sendMessageContent(content,activeConversation.id,'translated');
 });
