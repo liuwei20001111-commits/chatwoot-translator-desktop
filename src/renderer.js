@@ -10,6 +10,7 @@ let userPubsubToken = '', currentUserId = null, messagesLoading = false, message
 const unreadCounts = Object.create(null), handledRealtimeMessageIds = new Set();
 const contactLanguages = JSON.parse(localStorage.getItem('cw-contact-languages') || '{}');
 let quickReplies = JSON.parse(localStorage.getItem('cw-quick-replies') || '[]');
+let failedSend = null, sendingMessage = false;
 function langKey(){return config.accountId+':'+(activeConversation?activeConversation.id:'');}
 let detectedCustomerLang = null;
 function customerLang(){return contactLanguages[langKey()]||detectedCustomerLang||config.customerLang;}
@@ -239,12 +240,35 @@ $('addQuickReplyBtn')?.addEventListener('click',manageQuickReplies);
 renderQuickReplies();
 
 $('refreshMessagesBtn').addEventListener('click',()=>loadMessages().catch(e=>alert(e.message)));
+async function sendMessageContent(content, conversationId, source){
+  if(sendingMessage)return;
+  sendingMessage=true;
+  $('sendBtn').disabled=true; $('sendTranslatedBtn').disabled=true; $('retrySendBtn').disabled=true;
+  $('sendStatus').textContent='正在发送…'; $('sendStatus').className='send-status sending';
+  try{
+    await api(`/api/v1/accounts/${encodeURIComponent(config.accountId)}/conversations/${conversationId}/messages`,'POST',{content,message_type:'outgoing',private:false});
+    failedSend=null;
+    $('retrySendBtn').disabled=true;
+    $('sendStatus').textContent='发送成功'; $('sendStatus').className='send-status success';
+    if(activeConversation?.id===conversationId){
+      $('replyText').value=''; $('translatedReply').value='';
+      await loadMessages();
+    }
+    return true;
+  }catch(err){
+    failedSend={content,conversationId,source};
+    $('retrySendBtn').disabled=false;
+    $('sendStatus').textContent='发送失败：'+err.message+'（请确认 Chatwoot 中没有重复消息后再重试）';
+    $('sendStatus').className='send-status failed';
+    return false;
+  }finally{
+    sendingMessage=false;
+    $('sendBtn').disabled=!activeConversation; $('sendTranslatedBtn').disabled=!activeConversation;
+  }
+}
 $('replyForm').addEventListener('submit',async e=>{
   e.preventDefault(); const content=$('replyText').value.trim(); if(!content||!activeConversation)return;
-  try {
-    await api(`/api/v1/accounts/${encodeURIComponent(config.accountId)}/conversations/${activeConversation.id}/messages`,'POST',{content,message_type:'outgoing',private:false});
-    $('replyText').value=''; await loadMessages();
-  } catch(err) { alert('发送失败：'+err.message); }
+  await sendMessageContent(content,activeConversation.id,'original');
 });
 
 async function refreshProfiles(selectedId='') {
@@ -284,6 +308,12 @@ async function previewTranslation(){
 $('previewTranslationBtn')?.addEventListener('click',()=>previewTranslation().catch(e=>alert('翻译失败：'+e.message)));
 $('sendTranslatedBtn')?.addEventListener('click',async()=>{
   const content=$('translatedReply').value.trim(); if(!content)return alert('请先生成或填写译文。');
-  try{await api('/api/v1/accounts/'+encodeURIComponent(config.accountId)+'/conversations/'+activeConversation.id+'/messages','POST',{content:content,message_type:'outgoing',private:false});$('replyText').value='';$('translatedReply').value='';await loadMessages();}
-  catch(e){alert('发送译文失败：'+e.message);}
+  if(!activeConversation)return;
+  await sendMessageContent(content,activeConversation.id,'translated');
+});
+$('retrySendBtn')?.addEventListener('click',async()=>{
+  if(!failedSend||sendingMessage)return;
+  const pending=failedSend;
+  $('sendStatus').textContent='正在重试…';
+  await sendMessageContent(pending.content,pending.conversationId,pending.source);
 });
