@@ -17,7 +17,7 @@ Windows 10/11 x64 desktop MVP built with Electron.
 - This is an early MVP, not a production-ready client.
 - Multiple Chatwoot profiles can be saved, loaded, and deleted from the connection panel. Profile tokens are encrypted with Electron safeStorage on the local device.
 - Real-time updates use Chatwoot Action Cable (`/cable`) when the Profile API returns a user PubSub token. If the token is unavailable or the subscription is rejected, the app falls back to 60-second polling. Chatwoot documents this WebSocket feature as experimental, so behavior can vary by server version.
-- Chatwoot connection profiles can be saved locally; tokens are encrypted with Electron safeStorage (Windows uses OS-backed credential protection). Unsaved tokens remain in memory only. Translation-provider API keys are still not persisted.
+- Chatwoot connection profiles can be saved locally; tokens are encrypted with Electron safeStorage (Windows uses OS-backed credential protection). Unsaved tokens remain in memory only. Google Cloud Translation and DeepL API keys can also be saved separately using Electron safeStorage and removed from the settings panel.
 - Incoming translation can use automatic source-language detection with Google Cloud Translation or DeepL. A manual customer-language override can be saved per conversation on this device. LibreTranslate supports automatic source input, but this MVP does not show a detected-language label for that provider.
 - Replies can be translated into an editable preview before sending, with separate Send Original and Send Translation actions.
 - Inbox supports local contact/conversation search and status filtering (open, pending, resolved). Quick-reply templates can be added or deleted from the composer and are stored in this app's local browser storage. Templates also support JSON import/export. Outgoing messages show send status and provide a manual retry button after a failure; check the Chatwoot conversation before retrying because network failures can leave delivery uncertain.
@@ -58,7 +58,7 @@ Saved workspace selection now switches the active Chatwoot account directly and 
 
 
 ### Conversation operations
-The conversation header provides status changes (`open`, `pending`, `resolved`) through Chatwoot's `toggle_status` endpoint, plus assignment to an agent and/or team through the account conversation assignments endpoint. Enter the numeric agent/team IDs from your Chatwoot workspace. Translation preview failures are surfaced as errors and are not silently presented as valid translations; failed preview text is blocked from sending until the user edits it.
+The conversation header provides status changes (`open`, `pending`, `resolved`) through Chatwoot's `toggle_status` endpoint, plus assignment to either an agent or a team through the account conversation assignments endpoint. The app loads available agents and teams into selectors; choose one assignee type per assignment. Translation preview failures are surfaced as errors and are not silently presented as valid translations; failed preview text is blocked from sending until the user edits it.
 
 
 ### Agent, team and priority management
