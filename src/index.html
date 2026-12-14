@@ -50,13 +50,13 @@
     </aside>
     <section class="workspace">
       <div class="conversation-head">
-        <div><h2 id="conversationTitle">选择一个会话</h2><p id="conversationMeta">会话消息将在这里显示</p></div>
+        <div><h2 id="conversationTitle">选择一个会话</h2><p id="conversationMeta">会话消息将在这里显示</p><div class="contact-language"><label>客户语言 <select id="contactLanguage"><option value="auto">自动识别</option></select></label><small id="detectedLanguageLabel">自动识别</small></div></div>
         <button id="refreshMessagesBtn" class="secondary" disabled>刷新消息</button>
       </div>
       <div id="messages" class="messages"><div class="welcome">连接 Chatwoot 并选择会话，开始查看双语消息。</div></div>
       <form id="replyForm" class="composer">
-        <textarea id="replyText" placeholder="输入回复内容…" rows="3" disabled></textarea>
-        <div class="composer-bottom"><span id="translationPreview">发送前可预览翻译</span><button class="primary" type="submit" disabled id="sendBtn">发送消息</button></div>
+        <textarea id="replyText" placeholder="输入回复内容…" rows="3" disabled></textarea><div class="preview-tools"><button id="previewTranslationBtn" class="secondary" type="button" disabled>翻译预览</button><span>译文可在发送前手动修改</span></div><label class="translated-label">译文（可编辑）<textarea id="translatedReply" placeholder="翻译结果将在这里显示…" rows="2" disabled></textarea></label>
+        <div class="composer-bottom"><span id="translationPreview">发送前可预览翻译</span><button class="secondary" type="submit" disabled id="sendBtn">发送原文</button><button class="primary" type="button" disabled id="sendTranslatedBtn">发送译文</button></div>
       </form>
     </section>
   </main>
