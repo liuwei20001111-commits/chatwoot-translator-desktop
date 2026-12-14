@@ -6,5 +6,7 @@ contextBridge.exposeInMainWorld('desktop', {
   listProfiles: () => ipcRenderer.invoke('profiles:list'),
   saveProfile: (profile) => ipcRenderer.invoke('profiles:save', profile),
   getProfile: (id) => ipcRenderer.invoke('profiles:get', id),
-  deleteProfile: (id) => ipcRenderer.invoke('profiles:delete', id)
+  deleteProfile: (id) => ipcRenderer.invoke('profiles:delete', id),
+  getTranslationKey: (engine) => ipcRenderer.invoke('translation-key:get', engine),
+  saveTranslationKey: (engine, key) => ipcRenderer.invoke('translation-key:save', {engine, key})
 });
