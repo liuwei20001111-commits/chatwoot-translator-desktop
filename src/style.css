@@ -14,3 +14,10 @@
 .conversation-actions{display:flex;align-items:end;gap:7px;flex-wrap:wrap;max-width:68%;justify-content:flex-end}.conversation-actions label{font-size:10px;color:#64748b;min-width:86px}.conversation-actions select,.conversation-actions input{display:block;width:100%;margin-top:4px;padding:7px 8px;border:1px solid #d8deea;border-radius:7px;background:#fff;font:inherit;font-size:12px}.conversation-actions button{white-space:nowrap;margin-top:0}.conversation-actions button:disabled,.conversation-actions select:disabled,.conversation-actions input:disabled{opacity:.5}@media(max-width:1100px){.conversation-actions{max-width:100%;justify-content:flex-start}.conversation-head{align-items:flex-start;flex-direction:column}}
 
 .conversation-actions label{min-width:105px}.conversation-actions select{min-width:105px;max-width:160px}.conversation-actions input{min-width:100px;max-width:130px}
+
+.browser-entry{border-top:1px solid #edf0f5;margin-top:12px;padding-top:8px}.browser-entry small{display:block;color:#64748b;font-size:11px;margin-top:7px}
+.browser-workspace{display:flex;flex-direction:column;flex:1;min-height:0;background:#fff}.browser-workspace[hidden]{display:none}
+.browser-toolbar{display:flex;gap:7px;align-items:center;padding:10px;border-bottom:1px solid #e5eaf2;flex-wrap:wrap}.browser-toolbar button{padding:8px 10px}.browser-toolbar input{flex:1;min-width:180px;padding:9px 10px;border:1px solid #d8deea;border-radius:7px}
+.browser-content{flex:1;min-height:260px;overflow:hidden}.browser-content webview{display:flex;width:100%;height:100%;min-height:260px}
+.browser-inspector{padding:10px;border-top:1px solid #e5eaf2}.browser-inspector-head{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:7px}.browser-inspector-head strong{margin-right:auto}.browser-inspector-head button{padding:7px 10px}.browser-inspector-head span{font-size:11px;color:#64748b}.browser-inspector textarea{width:100%;resize:vertical;border:1px solid #d8deea;border-radius:7px;padding:8px;font:11px/1.45 Consolas,monospace}
+[hidden]{display:none!important}
