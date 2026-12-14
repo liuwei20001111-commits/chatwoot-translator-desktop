@@ -63,3 +63,9 @@ The conversation header provides status changes (`open`, `pending`, `resolved`) 
 
 ### Agent, team and priority management
 After connecting to an account, the app loads the available agents from `/api/v1/accounts/{account_id}/agents` and teams from `/api/v1/accounts/{account_id}/teams` and fills the assignment selectors. Choose either an agent or a team for a single assignment request; Chatwoot's assignment API ignores `team_id` when `assignee_id` is also supplied. Conversation priority can be set to urgent, high, medium, low, or cleared through the `toggle_priority` endpoint.
+
+
+### Conversation history export
+- Open a conversation and choose **导出聊天记录** to export the currently loaded messages as UTF-8 CSV.
+- The export includes conversation/message IDs, timestamp, direction, sender, and message content.
+- The inbox displays conversation priority and the assigned agent or team when Chatwoot provides those fields.
