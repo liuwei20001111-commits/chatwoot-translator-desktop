@@ -69,3 +69,14 @@ After connecting to an account, the app loads the available agents from `/api/v1
 - Open a conversation and choose **导出聊天记录** to export the currently loaded messages as UTF-8 CSV.
 - The export includes conversation/message IDs, timestamp, direction, sender, and message content.
 - The inbox displays conversation priority and the assigned agent or team when Chatwoot provides those fields.
+
+
+## Embedded Chatwoot browser login (experimental)
+
+The connection panel includes a **网页登录（无需 API Token）** option. It opens Chatwoot in an Electron embedded Chromium view using a persistent local session partition, so users can sign in directly on the Chatwoot page. The app does not ask for or store the Chatwoot password.
+
+- HTTPS URLs only.
+- Browser session data stays in the local Electron profile.
+- The page inspector can capture visible page text and candidate message DOM nodes locally for compatibility work.
+- This experimental mode currently provides embedded login and page inspection; it does **not yet** provide automatic message synchronization, translation injection, or sending without the Chatwoot API.
+- API mode remains available and unchanged.
