@@ -111,3 +111,23 @@ $('replyForm').addEventListener('submit',async e=>{
     $('replyText').value=''; await loadMessages();
   } catch(err) { alert('发送失败：'+err.message); }
 });
+
+async function refreshProfiles(selectedId='') {
+  const profiles = await window.desktop.listProfiles();
+  $('profileSelect').innerHTML = '<option value="">选择已保存账号</option>' + profiles.map(p => '<option value="'+escapeHtml(p.id)+'">'+escapeHtml(p.name)+' · Account '+escapeHtml(p.accountId)+'</option>').join('');
+  if (selectedId) $('profileSelect').value = selectedId;
+}
+$('saveProfileBtn').addEventListener('click', async () => {
+  const p = {id:$('profileSelect').value || undefined,name:$('profileName').value,baseUrl:$('baseUrl').value.trim(),accountId:$('accountId').value.trim(),token:$('apiToken').value.trim()};
+  try { const saved = await window.desktop.saveProfile(p); await refreshProfiles(saved.id); alert('账号已加密保存。'); } catch(e) { alert('保存失败：'+e.message); }
+});
+$('loadProfileBtn').addEventListener('click', async () => {
+  const id = $('profileSelect').value; if (!id) return alert('请先选择一个已保存账号。');
+  try { const p = await window.desktop.getProfile(id); $('profileName').value=p.name; $('baseUrl').value=p.baseUrl; $('accountId').value=p.accountId; $('apiToken').value=p.token; } catch(e) { alert('载入失败：'+e.message); }
+});
+$('deleteProfileBtn').addEventListener('click', async () => {
+  const id = $('profileSelect').value; if (!id) return alert('请先选择一个已保存账号。');
+  if (!confirm('确定删除这个已保存账号吗？')) return;
+  try { await window.desktop.deleteProfile(id); await refreshProfiles(); $('profileName').value=''; $('apiToken').value=''; } catch(e) { alert('删除失败：'+e.message); }
+});
+refreshProfiles().catch(e => console.error('Saved profiles unavailable:',e));
