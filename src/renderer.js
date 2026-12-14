@@ -52,7 +52,7 @@ $('browserBackBtn').addEventListener('click',()=>{if(chatwootWebview.canGoBack()
 $('browserForwardBtn').addEventListener('click',()=>{if(chatwootWebview.canGoForward())chatwootWebview.goForward();});
 $('browserReloadBtn').addEventListener('click',()=>chatwootWebview.reload());
 chatwootWebview.addEventListener('will-navigate',e=>{
-  try{const u=new URL(e.url);if(u.protocol!=='https:'||u.origin!==browserAllowedOrigin){e.preventDefault();$('browserPageStatus').textContent='已阻止跳转到不同站点；请确认 Chatwoot 使用同一 HTTPS 域名。';}}catch{e.preventDefault();}
+  try{const u=new URL(e.url);if(u.protocol!=='https:'){e.preventDefault();$('browserPageStatus').textContent='已阻止非 HTTPS 跳转。';} else { browserAllowedOrigin=u.origin; $('browserAddress').value=u.toString(); }}catch{e.preventDefault();}
 });
 chatwootWebview.addEventListener('new-window',e=>{e.preventDefault();$('browserPageStatus').textContent='已阻止弹出新窗口，请在当前页面继续操作。';});
 chatwootWebview.addEventListener('did-start-loading',()=>$('browserPageStatus').textContent='正在加载 Chatwoot…');
