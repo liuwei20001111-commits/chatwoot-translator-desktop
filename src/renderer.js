@@ -61,7 +61,7 @@ async function selectConversation(id) {
   knownMessageIds.clear();
   $('conversationTitle').textContent = activeConversation.meta?.sender?.name || activeConversation.contact?.name || '会话 #'+id;
   $('conversationMeta').textContent = 'Conversation ID: '+id;
-  $('replyText').disabled = false; $('sendBtn').disabled = false; $('refreshMessagesBtn').disabled = false;
+  $('replyText').disabled = false; $('sendBtn').disabled = false; $('sendTranslatedBtn').disabled = false; $('translatedReply').disabled = false; $('previewTranslationBtn').disabled = false; $('refreshMessagesBtn').disabled = false;
   renderConversations(); await loadMessages();
 }
 function messageHtml(m, translated) {
@@ -131,3 +131,24 @@ $('deleteProfileBtn').addEventListener('click', async () => {
   try { await window.desktop.deleteProfile(id); await refreshProfiles(); $('profileName').value=''; $('apiToken').value=''; } catch(e) { alert('删除失败：'+e.message); }
 });
 refreshProfiles().catch(e => console.error('Saved profiles unavailable:',e));
+function renderContactLanguage(){
+  const select=$('contactLanguage'); if(!select)return;
+  const current=contactLanguages[langKey()]||'auto';
+  select.innerHTML='<option value="auto">自动识别</option>'+LANGS.map(x=>'<option value="'+x[0]+'">'+x[1]+'</option>').join('');
+  select.value=current;
+}
+$('contactLanguage')?.addEventListener('change',e=>{
+  if(e.target.value==='auto') delete contactLanguages[langKey()]; else contactLanguages[langKey()]=e.target.value;
+  localStorage.setItem('cw-contact-languages',JSON.stringify(contactLanguages));
+});
+async function previewTranslation(){
+  const text=$('replyText').value.trim(); if(!text)return alert('请先输入回复内容。');
+  applySettings(); const result=await translateDetails(text,config.myLang,customerLang());
+  $('translatedReply').value=result.text; $('translationPreview').textContent='译文已生成，可手动修改。';
+}
+$('previewTranslationBtn')?.addEventListener('click',()=>previewTranslation().catch(e=>alert('翻译失败：'+e.message)));
+$('sendTranslatedBtn')?.addEventListener('click',async()=>{
+  const content=$('translatedReply').value.trim(); if(!content)return alert('请先生成或填写译文。');
+  try{await api('/api/v1/accounts/'+encodeURIComponent(config.accountId)+'/conversations/'+activeConversation.id+'/messages','POST',{content:content,message_type:'outgoing',private:false});$('replyText').value='';$('translatedReply').value='';await loadMessages();}
+  catch(e){alert('发送译文失败：'+e.message);}
+});
