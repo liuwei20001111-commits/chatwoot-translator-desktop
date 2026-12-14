@@ -1,0 +1,49 @@
+# Chatwoot Translator Desktop
+
+Windows 10/11 x64 desktop MVP built with Electron.
+
+## Current MVP scope
+
+- Connect to a Chatwoot instance using its base URL and API access token.
+- Load conversations and messages from Chatwoot account ID **1**.
+- Send outgoing messages.
+- Optional two-way translation for displayed messages.
+- Translation providers: Google Cloud Translation v2, DeepL API, and LibreTranslate.
+- Windows desktop notifications for newly observed incoming messages.
+- GitHub Actions workflow to build a Windows NSIS installer.
+
+## Important limitations
+
+- This is an early MVP, not a production-ready client.
+- The Chatwoot account ID is currently fixed to `1`; multi-account selection is not implemented.
+- Message synchronization uses 15-second polling, not a WebSocket push connection.
+- Chatwoot credentials and translation keys are held in renderer memory only; they are not persisted. Re-enter them after restarting.
+- Language direction is configured globally, not detected per contact.
+- API response shapes and permissions vary by Chatwoot deployment. Validate against your own instance before operational use.
+- Do not expose API tokens or translation keys in screenshots or public issue reports.
+
+## Run locally
+
+1. Install Node.js 20 or newer.
+2. Run `npm install`.
+3. Run `npm start`.
+
+## Build on Windows
+
+`npm run dist`
+
+The installer is written to `release/`.
+
+## GitHub Actions
+
+Push to `main` or run the workflow manually from the Actions tab. The Windows installer is uploaded as a workflow artifact.
+
+## Translation providers
+
+- Google: provide a Google Cloud Translation API key.
+- DeepL: provide an API authentication key.
+- LibreTranslate: provide the server URL; API key is optional depending on server configuration.
+
+## Security
+
+This MVP uses Electron context isolation and a preload bridge. Use HTTPS for Chatwoot and translation endpoints. Before production use, add encrypted credential storage, stronger URL allowlisting, robust rate-limit handling, and automated tests.
