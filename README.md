@@ -20,6 +20,7 @@ Windows 10/11 x64 desktop MVP built with Electron.
 - Chatwoot connection profiles can be saved locally; tokens are encrypted with Electron safeStorage (Windows uses OS-backed credential protection). Unsaved tokens remain in memory only. Translation-provider API keys are still not persisted.
 - Incoming translation can use automatic source-language detection with Google Cloud Translation or DeepL. A manual customer-language override can be saved per conversation on this device. LibreTranslate supports automatic source input, but this MVP does not show a detected-language label for that provider.
 - Replies can be translated into an editable preview before sending, with separate Send Original and Send Translation actions.
+- Inbox supports local contact/conversation search and status filtering (open, pending, resolved). Quick-reply templates can be added or deleted from the composer and are stored in this app's local browser storage.
 - API response shapes and permissions vary by Chatwoot deployment. Validate against your own instance before operational use.
 - Do not expose API tokens or translation keys in screenshots or public issue reports.
 
