@@ -210,6 +210,39 @@ $('connectBtn').addEventListener('click', async () => {
   } catch(e) { setStatus('连接失败'); alert('连接失败：'+e.message); }
 });
 $('saveSettingsBtn').addEventListener('click',applySettings);
+async function loadTranslationKey(engine=$('engine').value){
+  if(!['google','deepl'].includes(engine)){ $('translationKeyStatus').textContent='LibreTranslate 无需此处保存 API Key'; return; }
+  try{
+    const key=await window.desktop.getTranslationKey(engine);
+    $('translationKey').value=key||'';
+    config.key=key||'';
+    $('translationKeyStatus').textContent=key?'已从系统加密存储载入 '+(engine==='google'?'Google':'DeepL')+' 密钥':'尚未保存 '+(engine==='google'?'Google':'DeepL')+' 密钥';
+  }catch(e){$('translationKeyStatus').textContent='读取密钥失败：'+e.message;}
+}
+$('engine').addEventListener('change',()=>loadTranslationKey().catch(console.error));
+$('saveTranslationKeyBtn').addEventListener('click',async()=>{
+  const engine=$('engine').value;
+  if(!['google','deepl'].includes(engine))return alert('LibreTranslate 不需要 API Key。');
+  const key=$('translationKey').value.trim();
+  if(!key)return alert('请先填写 API Key。');
+  try{
+    await window.desktop.saveTranslationKey(engine,key);
+    config.engine=engine;config.key=key;
+    $('translationKeyStatus').textContent='已使用 Windows 系统加密保存';
+    alert('翻译 API Key 已加密保存。');
+  }catch(e){$('translationKeyStatus').textContent='保存失败：'+e.message;alert('保存失败：'+e.message);}
+});
+$('clearTranslationKeyBtn').addEventListener('click',async()=>{
+  const engine=$('engine').value;
+  if(!['google','deepl'].includes(engine))return alert('当前引擎没有可删除的 API Key。');
+  if(!confirm('确定删除本机保存的 '+engine+' API Key 吗？'))return;
+  try{
+    await window.desktop.saveTranslationKey(engine,'');
+    $('translationKey').value='';config.key='';
+    $('translationKeyStatus').textContent='已删除本机保存的密钥';
+  }catch(e){alert('删除失败：'+e.message);}
+});
+loadTranslationKey().catch(console.error);
 $('loadConversationsBtn').addEventListener('click',()=>loadConversations().catch(e=>alert(e.message)));
 $('conversationSearch')?.addEventListener('input',renderConversations);
 $('conversationStatus')?.addEventListener('change',renderConversations);
