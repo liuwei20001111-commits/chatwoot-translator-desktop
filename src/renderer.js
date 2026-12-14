@@ -90,7 +90,7 @@ async function loadMessages() {
 $('connectBtn').addEventListener('click', async () => {
   config.baseUrl = $('baseUrl').value.trim(); config.token = $('apiToken').value.trim(); config.accountId = $('accountId').value.trim();
   if (!config.baseUrl || !config.token || !config.accountId) return alert('请填写 Chatwoot 地址、Account ID 和 API Token');
-  if (!/^\\d+$/.test(config.accountId)) return alert('Account ID 必须是数字');
+  if (!/^\d+$/.test(config.accountId)) return alert('Account ID 必须是数字');
   applySettings();
   try {
     await api('/api/v1/profile');
