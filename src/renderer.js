@@ -25,24 +25,28 @@ function applySettings() {
   config.auto = $('autoTranslate').checked; config.notify = $('desktopNotify').checked;
   $('translationPreview').textContent = '翻译设置已应用';
 }
-async function translate(text, source, target) {
-  if (!text || source === target) return text;
+async function translateDetails(text, source, target) {
+  if (!text || (source !== 'auto' && source === target)) return {text:text,detected:null};
   try {
     if (config.engine === 'google') {
       if (!config.key) throw new Error('请填写 Google Cloud Translation API Key');
-      const r = await window.desktop.request({url:'https://translation.googleapis.com/language/translate/v2?key='+encodeURIComponent(config.key),method:'POST',headers:{'Content-Type':'application/json'},body:{q:text,source,target,format:'text'}});
-      return r.data?.translations?.[0]?.translatedText || text;
+      const body={q:text,target:target,format:'text'}; if(source!=='auto') body.source=source;
+      const r=await window.desktop.request({url:'https://translation.googleapis.com/language/translate/v2?key='+encodeURIComponent(config.key),method:'POST',headers:{'Content-Type':'application/json'},body:body});
+      const item=r.data?.translations?.[0]||{}; return {text:item.translatedText||text,detected:item.detectedSourceLanguage||null};
     }
-    if (config.engine === 'deepl') {
-      if (!config.key) throw new Error('请填写 DeepL API Key');
-      const isFree = config.key.endsWith(':fx');
-      const r = await window.desktop.request({url:isFree?'https://api-free.deepl.com/v2/translate':'https://api.deepl.com/v2/translate',method:'POST',headers:{Authorization:'DeepL-Auth-Key '+config.key,'Content-Type':'application/json'},body:{text:[text],source_lang:source.toUpperCase().split('-')[0],target_lang:target.toUpperCase().split('-')[0]}});
-      return r.translations?.[0]?.text || text;
+    if(config.engine==='deepl'){
+      if(!config.key) throw new Error('请填写 DeepL API Key');
+      const body={text:[text],target_lang:target.toUpperCase().split('-')[0]}; if(source!=='auto') body.source_lang=source.toUpperCase().split('-')[0];
+      const free=config.key.endsWith(':fx');
+      const r=await window.desktop.request({url:free?'https://api-free.deepl.com/v2/translate':'https://api.deepl.com/v2/translate',method:'POST',headers:{Authorization:'DeepL-Auth-Key '+config.key,'Content-Type':'application/json'},body:body});
+      const item=r.translations?.[0]||{}; return {text:item.text||text,detected:item.detected_source_language?.toLowerCase()||null};
     }
-    const r = await window.desktop.request({url:config.libreUrl.replace(/\/$/,'')+'/translate',method:'POST',headers:{'Content-Type':'application/json'},body:{q:text,source,target,format:'text'}});
-    return r.translatedText || text;
-  } catch (e) { console.error('Translation failed:',e); return '翻译失败：'+e.message; }
+    const r=await window.desktop.request({url:config.libreUrl.replace(/\\/$/,'')+'/translate',method:'POST',headers:{'Content-Type':'application/json'},body:{q:text,source:source==='auto'?'auto':source,target:target,format:'text'}});
+    return {text:r.translatedText||text,detected:null};
+  }catch(e){console.error('Translation failed:',e);return {text:'翻译失败：'+e.message,detected:null};}
 }
+async function translate(text,source,target){return (await translateDetails(text,source,target)).text;}
+
 function renderConversations() {
   $('conversationList').innerHTML = conversations.map(c => {
     const title = c.meta?.sender?.name || c.contact?.name || c.meta?.assignee?.name || ('会话 #'+c.id);
@@ -77,7 +81,15 @@ async function loadMessages() {
   for (const m of list) {
     const body = m.content || '';
     const isOutgoing = m.message_type === 'outgoing' || m.message_type === 1;
-    const translated = config.auto ? await translate(body,isOutgoing?config.myLang:config.customerLang,isOutgoing?config.customerLang:config.myLang) : '';
+    let translated='';
+    if(config.auto && body){
+      if(isOutgoing) translated=await translate(body,config.myLang,customerLang());
+      else {
+        const source=contactLanguages[langKey()]||'auto';
+        const result=await translateDetails(body,source,config.myLang); translated=result.text;
+        if(result.detected){const found=LANGS.find(([code])=>code.toLowerCase()===result.detected.toLowerCase());if(found)$('detectedLanguageLabel').textContent='最近识别：'+found[1];}
+      }
+    }
     html.push(messageHtml(m,translated));
     if (m.id && !knownMessageIds.has(m.id)) {
       if (knownMessageIds.size && !isOutgoing && config.notify) await window.desktop.notify({title:'Chatwoot 新消息',body:(body||'').slice(0,120)});
