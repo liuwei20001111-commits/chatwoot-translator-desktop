@@ -155,6 +155,7 @@ async function loadMessages() {
       knownMessageIds.add(m.id);
     }
   }
+  if (!activeConversation || activeConversation.id !== requestedConversationId) return;
   $('messages').innerHTML = html.join('') || '<div class="welcome">此会话暂无消息</div>';
   $('exportMessagesBtn').disabled = !currentMessages.length;
   $('messages').scrollTop = $('messages').scrollHeight;
@@ -331,7 +332,7 @@ function exportConversationMessages(){
     const outgoing=m.message_type==='outgoing'||m.message_type===1;
     rows.push([activeConversation.id,m.id||'',m.created_at||'',outgoing?'我方':'客户',m.sender?.name||'',m.content||m.processed_message_content||'']);
   }
-  const csv='\\uFEFF'+rows.map(row=>row.map(value=>'"'+String(value??'').replace(/"/g,'""')+'"').join(',')).join('\\r\\n');
+  const csv='\uFEFF'+rows.map(row=>row.map(value=>'"'+String(value??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');
   const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});
   const url=URL.createObjectURL(blob); const link=document.createElement('a');
   link.href=url; link.download='chatwoot-conversation-'+activeConversation.id+'.csv';
