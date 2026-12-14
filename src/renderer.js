@@ -6,7 +6,7 @@ const LANGS = [
 let config = { baseUrl:'', token:'', accountId:'1', engine:'google', key:'', libreUrl:'https://libretranslate.com', myLang:'zh-CN', customerLang:'en', auto:true, notify:true };
 let conversations = [], activeConversation = null, knownMessageIds = new Set(), pollTimer = null;
 let chatSocket = null, socketReconnectTimer = null, socketReconnectAttempt = 0, socketStopped = false, socketSubscribed = false;
-let userPubsubToken = '', currentUserId = null, messagesLoading = false;
+let userPubsubToken = '', currentUserId = null, messagesLoading = false, messagesRefreshQueued = false;
 const unreadCounts = Object.create(null), handledRealtimeMessageIds = new Set();
 const contactLanguages = JSON.parse(localStorage.getItem('cw-contact-languages') || '{}');
 function langKey(){return config.accountId+':'+(activeConversation?activeConversation.id:'');}
@@ -85,10 +85,13 @@ function messageHtml(m, translated) {
   return `<article class="message ${outgoing?'outgoing':''}"><div class="meta">${outgoing?'我方':'客户'} · ${escapeHtml(m.created_at||'')}</div><div>${escapeHtml(body)}</div>${translated && translated!==body ? '<div class="translation">'+escapeHtml(translated)+'</div>':''}</article>`;
 }
 async function loadMessages() {
-  if (!activeConversation || messagesLoading) return;
+  if (!activeConversation) return;
+  if (messagesLoading) { messagesRefreshQueued = true; return; }
   messagesLoading = true;
+  const requestedConversationId = activeConversation.id;
   try {
-  const data = await api(`/api/v1/accounts/${encodeURIComponent(config.accountId)}/conversations/${activeConversation.id}/messages`);
+  const data = await api(`/api/v1/accounts/${encodeURIComponent(config.accountId)}/conversations/${requestedConversationId}/messages`);
+  if (!activeConversation || activeConversation.id !== requestedConversationId) return;
   const list = data.payload || data.data?.payload || [];
   const html = [];
   for (const m of list) {
@@ -111,7 +114,10 @@ async function loadMessages() {
   }
   $('messages').innerHTML = html.join('') || '<div class="welcome">此会话暂无消息</div>';
   $('messages').scrollTop = $('messages').scrollHeight;
-  } finally { messagesLoading = false; }
+  } finally {
+    messagesLoading = false;
+    if (messagesRefreshQueued && activeConversation) { messagesRefreshQueued = false; Promise.resolve().then(() => loadMessages().catch(console.error)); }
+  }
 }
 function cableUrl(){
   const u=new URL(config.baseUrl); u.protocol=u.protocol==='https:'?'wss:':'ws:';
