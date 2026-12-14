@@ -17,7 +17,7 @@ Windows 10/11 x64 desktop MVP built with Electron.
 - This is an early MVP, not a production-ready client.
 - The Chatwoot account ID can now be entered in the connection panel. Multiple saved Chatwoot workspaces/accounts and one-click switching are not implemented yet.
 - Message synchronization uses 15-second polling, not a WebSocket push connection.
-- Chatwoot credentials and translation keys are held in renderer memory only; they are not persisted. Re-enter them after restarting.
+- Chatwoot connection profiles can be saved locally; tokens are encrypted with Electron safeStorage (Windows uses OS-backed credential protection). Unsaved tokens remain in memory only. Translation-provider API keys are still not persisted.
 - Language direction is configured globally, not detected per contact.
 - API response shapes and permissions vary by Chatwoot deployment. Validate against your own instance before operational use.
 - Do not expose API tokens or translation keys in screenshots or public issue reports.
@@ -46,4 +46,4 @@ Push to `main` or run the workflow manually from the Actions tab. The Windows in
 
 ## Security
 
-This MVP uses Electron context isolation and a preload bridge. Use HTTPS for Chatwoot and translation endpoints. Before production use, add encrypted credential storage, stronger URL allowlisting, robust rate-limit handling, and automated tests.
+This MVP uses Electron context isolation and a preload bridge. Use HTTPS for Chatwoot and translation endpoints. Before production use, add stricter URL allowlisting, robust rate-limit handling, automated tests, and a security review of credential lifecycle.
