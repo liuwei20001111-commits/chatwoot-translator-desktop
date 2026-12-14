@@ -16,11 +16,14 @@
     <aside class="sidebar">
       <section class="panel">
         <h2>连接设置</h2>
+        <label>已保存的工作区<select id="profileSelect"><option value="">选择已保存账号</option></select></label>
+        <div class="two profile-actions"><button id="loadProfileBtn" class="secondary" type="button">载入账号</button><button id="deleteProfileBtn" class="danger" type="button">删除账号</button></div>
+        <label>配置名称<input id="profileName" placeholder="例如：客服主账号"></label>
         <label>Chatwoot 地址<input id="baseUrl" placeholder="https://app.chatwoot.com"></label>
         <label>Chatwoot Account ID<input id="accountId" value="1" inputmode="numeric" placeholder="例如：1"></label>
         <label>API 访问令牌<input id="apiToken" type="password" placeholder="粘贴 Chatwoot API access token"></label>
-        <button id="connectBtn" class="primary">连接 Chatwoot</button>
-        <p class="hint">令牌仅保存在当前窗口内存中，关闭应用后需要重新输入。</p>
+        <div class="two profile-actions"><button id="connectBtn" class="primary">连接 Chatwoot</button><button id="saveProfileBtn" class="secondary" type="button">加密保存账号</button></div>
+        <p class="hint">保存的 Chatwoot Token 使用系统加密存储；未保存的 Token 仅保留在当前窗口内存中。</p>
       </section>
       <section class="panel">
         <h2>翻译设置</h2>
