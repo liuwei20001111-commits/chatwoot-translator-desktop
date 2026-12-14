@@ -107,6 +107,7 @@ async function loadAssignees(){
 async function selectConversation(id) {
   activeConversation = conversations.find(c=>c.id===id); if (!activeConversation) return;
   detectedCustomerLang = null;
+  currentMessages = []; $('exportMessagesBtn').disabled = true;
   unreadCounts[id]=0;
   knownMessageIds.clear();
   $('conversationTitle').textContent = activeConversation.meta?.sender?.name || activeConversation.contact?.name || '会话 #'+id;
@@ -117,7 +118,7 @@ async function selectConversation(id) {
   $('conversationPriority').value = activeConversation.priority || '';
   $('conversationActionStatus').disabled = false; $('updateStatusBtn').disabled = false; $('assigneeId').disabled = accountAgents.length===0; $('teamId').disabled = accountTeams.length===0; $('assignConversationBtn').disabled = false; $('conversationPriority').disabled = false; $('updatePriorityBtn').disabled = false;
   renderContactLanguage();
-  $('replyText').disabled = false; $('sendBtn').disabled = false; $('sendTranslatedBtn').disabled = false; $('translatedReply').disabled = false; $('previewTranslationBtn').disabled = false; $('refreshMessagesBtn').disabled = false; $('exportMessagesBtn').disabled = false;
+  $('replyText').disabled = false; $('sendBtn').disabled = false; $('sendTranslatedBtn').disabled = false; $('translatedReply').disabled = false; $('previewTranslationBtn').disabled = false; $('refreshMessagesBtn').disabled = false;
   renderConversations(); await loadMessages();
 }
 function messageHtml(m, translated) {
@@ -155,6 +156,7 @@ async function loadMessages() {
     }
   }
   $('messages').innerHTML = html.join('') || '<div class="welcome">此会话暂无消息</div>';
+  $('exportMessagesBtn').disabled = !currentMessages.length;
   $('messages').scrollTop = $('messages').scrollHeight;
   } finally {
     messagesLoading = false;
