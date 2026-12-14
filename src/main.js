@@ -5,6 +5,20 @@ const crypto = require('node:crypto');
 
 let win;
 const profilesFile = () => path.join(app.getPath('userData'), 'chatwoot-profiles.enc');
+const translationKeysFile = () => path.join(app.getPath('userData'), 'translation-keys.enc');
+function readTranslationKeys() {
+  const { safeStorage } = require('electron');
+  if (!fs.existsSync(translationKeysFile())) return {};
+  if (!safeStorage.isEncryptionAvailable()) throw new Error('系统加密服务不可用，无法读取翻译密钥');
+  const value = JSON.parse(safeStorage.decryptString(fs.readFileSync(translationKeysFile())));
+  return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+}
+function writeTranslationKeys(keys) {
+  const { safeStorage } = require('electron');
+  if (!safeStorage.isEncryptionAvailable()) throw new Error('当前系统不支持安全凭据存储，不能保存翻译 API Key');
+  fs.mkdirSync(app.getPath('userData'), { recursive: true });
+  fs.writeFileSync(translationKeysFile(), safeStorage.encryptString(JSON.stringify(keys)), { mode: 0o600 });
+}
 function readProfiles() {
   if (!fs.existsSync(profilesFile())) return [];
   const { safeStorage } = require('electron');
@@ -71,3 +85,12 @@ ipcMain.handle('profiles:save', (_event, p = {}) => {
 });
 ipcMain.handle('profiles:get', (_event, id) => { const p = readProfiles().find(x => x.id === id); if (!p) throw new Error('找不到该账号配置'); return p; });
 ipcMain.handle('profiles:delete', (_event, id) => { writeProfiles(readProfiles().filter(x => x.id !== id)); return true; });
+ipcMain.handle('translation-key:get', (_event, engine) => { if (!['google','deepl'].includes(engine)) return ''; return readTranslationKeys()[engine] || ''; });
+ipcMain.handle('translation-key:save', (_event, {engine, key} = {}) => {
+  if (!['google','deepl'].includes(engine)) throw new Error('不支持保存此翻译引擎的密钥');
+  const keys = readTranslationKeys();
+  if (typeof key !== 'string' || !key.trim()) delete keys[engine]; else keys[engine] = key.trim();
+  if (Object.keys(keys).length) writeTranslationKeys(keys);
+  else if (fs.existsSync(translationKeysFile())) fs.unlinkSync(translationKeysFile());
+  return {saved: Boolean(keys[engine])};
+});
