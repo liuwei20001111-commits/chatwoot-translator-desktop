@@ -62,9 +62,10 @@ ipcMain.handle('notify:message', (_event, payload = {}) => {
 ipcMain.handle('profiles:list', () => readProfiles().map(({id,name,baseUrl,accountId}) => ({id,name,baseUrl,accountId})));
 ipcMain.handle('profiles:save', (_event, p = {}) => {
   const { name, baseUrl, accountId, token } = p;
-  if (!name?.trim() || !baseUrl?.trim() || !/^https?:\\/\\//i.test(baseUrl) || !/^\\d+$/.test(String(accountId || '')) || !token?.trim()) throw new Error('请填写有效名称、Chatwoot 地址、数字 Account ID 和 API Token');
+  let parsedUrl; try { parsedUrl = new URL(baseUrl); } catch { throw new Error('Chatwoot 地址格式无效'); }
+  if (!name?.trim() || !['http:','https:'].includes(parsedUrl.protocol) || !/^\d+$/.test(String(accountId || '')) || !token?.trim()) throw new Error('请填写有效名称、Chatwoot 地址、数字 Account ID 和 API Token');
   const list = readProfiles(); const id = p.id || crypto.randomUUID(); const i = list.findIndex(x => x.id === id);
-  const item = {id, name:name.trim(), baseUrl:baseUrl.trim().replace(/\\/$/, ''), accountId:String(accountId), token:token.trim()};
+  const item = {id, name:name.trim(), baseUrl:parsedUrl.origin + parsedUrl.pathname.replace(/\/$/, ''), accountId:String(accountId), token:token.trim()};
   if (i >= 0) list[i] = item; else list.push(item); writeProfiles(list);
   return {id:item.id,name:item.name,baseUrl:item.baseUrl,accountId:item.accountId};
 });
