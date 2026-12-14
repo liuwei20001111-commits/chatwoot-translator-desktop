@@ -3,7 +3,7 @@ const LANGS = [
   ['zh-CN','中文'],['en','English'],['es','Español'],['fr','Français'],
   ['id','Bahasa Indonesia'],['pt','Português'],['tr','Türkçe'],['ar','العربية']
 ];
-let config = { baseUrl:'', token:'', engine:'google', key:'', libreUrl:'https://libretranslate.com', myLang:'zh-CN', customerLang:'en', auto:true, notify:true };
+let config = { baseUrl:'', token:'', accountId:'1', engine:'google', key:'', libreUrl:'https://libretranslate.com', myLang:'zh-CN', customerLang:'en', auto:true, notify:true };
 let conversations = [], activeConversation = null, knownMessageIds = new Set(), pollTimer = null;
 for (const id of ['myLang','customerLang']) {
   $(id).innerHTML = LANGS.map(([v,n]) => `<option value="${v}">${n}</option>`).join('');
@@ -52,7 +52,7 @@ function renderConversations() {
 }
 function escapeHtml(s='') { return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 async function loadConversations() {
-  const data = await api('/api/v1/accounts/1/conversations?status=all&assignee_type=all');
+  const data = await api(`/api/v1/accounts/${encodeURIComponent(config.accountId)}/conversations?status=all&assignee_type=all`);
   conversations = data.data?.payload || data.payload || [];
   renderConversations();
 }
@@ -71,7 +71,7 @@ function messageHtml(m, translated) {
 }
 async function loadMessages() {
   if (!activeConversation) return;
-  const data = await api('/api/v1/accounts/1/conversations/'+activeConversation.id+'/messages');
+  const data = await api(`/api/v1/accounts/${encodeURIComponent(config.accountId)}/conversations/${activeConversation.id}/messages`);
   const list = data.payload || data.data?.payload || [];
   const html = [];
   for (const m of list) {
@@ -88,8 +88,9 @@ async function loadMessages() {
   $('messages').scrollTop = $('messages').scrollHeight;
 }
 $('connectBtn').addEventListener('click', async () => {
-  config.baseUrl = $('baseUrl').value.trim(); config.token = $('apiToken').value.trim();
-  if (!config.baseUrl || !config.token) return alert('请填写 Chatwoot 地址和 API Token');
+  config.baseUrl = $('baseUrl').value.trim(); config.token = $('apiToken').value.trim(); config.accountId = $('accountId').value.trim();
+  if (!config.baseUrl || !config.token || !config.accountId) return alert('请填写 Chatwoot 地址、Account ID 和 API Token');
+  if (!/^\\d+$/.test(config.accountId)) return alert('Account ID 必须是数字');
   applySettings();
   try {
     await api('/api/v1/profile');
@@ -106,7 +107,7 @@ $('refreshMessagesBtn').addEventListener('click',()=>loadMessages().catch(e=>ale
 $('replyForm').addEventListener('submit',async e=>{
   e.preventDefault(); const content=$('replyText').value.trim(); if(!content||!activeConversation)return;
   try {
-    await api('/api/v1/accounts/1/conversations/'+activeConversation.id+'/messages','POST',{content,message_type:'outgoing',private:false});
+    await api(`/api/v1/accounts/${encodeURIComponent(config.accountId)}/conversations/${activeConversation.id}/messages`,'POST',{content,message_type:'outgoing',private:false});
     $('replyText').value=''; await loadMessages();
   } catch(err) { alert('发送失败：'+err.message); }
 });
