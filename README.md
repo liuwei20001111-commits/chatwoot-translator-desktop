@@ -59,3 +59,7 @@ Saved workspace selection now switches the active Chatwoot account directly and 
 
 ### Conversation operations
 The conversation header provides status changes (`open`, `pending`, `resolved`) through Chatwoot's `toggle_status` endpoint, plus assignment to an agent and/or team through the account conversation assignments endpoint. Enter the numeric agent/team IDs from your Chatwoot workspace. Translation preview failures are surfaced as errors and are not silently presented as valid translations; failed preview text is blocked from sending until the user edits it.
+
+
+### Agent, team and priority management
+After connecting to an account, the app loads the available agents from `/api/v1/accounts/{account_id}/agents` and teams from `/api/v1/accounts/{account_id}/teams` and fills the assignment selectors. Choose either an agent or a team for a single assignment request; Chatwoot's assignment API ignores `team_id` when `assignee_id` is also supplied. Conversation priority can be set to urgent, high, medium, low, or cleared through the `toggle_priority` endpoint.
