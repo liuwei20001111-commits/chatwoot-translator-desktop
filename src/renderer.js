@@ -5,6 +5,8 @@ const LANGS = [
 ];
 let config = { baseUrl:'', token:'', accountId:'1', engine:'google', key:'', libreUrl:'https://libretranslate.com', myLang:'zh-CN', customerLang:'en', auto:true, notify:true };
 let conversations = [], activeConversation = null, knownMessageIds = new Set(), pollTimer = null;
+let chatSocket = null, socketReconnectTimer = null, socketReconnectAttempt = 0, socketStopped = false, socketSubscribed = false;
+let userPubsubToken = '', currentUserId = null, messagesLoading = false;
 const contactLanguages = JSON.parse(localStorage.getItem('cw-contact-languages') || '{}');
 function langKey(){return config.accountId+':'+(activeConversation?activeConversation.id:'');}
 let detectedCustomerLang = null;
@@ -80,7 +82,9 @@ function messageHtml(m, translated) {
   return `<article class="message ${outgoing?'outgoing':''}"><div class="meta">${outgoing?'我方':'客户'} · ${escapeHtml(m.created_at||'')}</div><div>${escapeHtml(body)}</div>${translated && translated!==body ? '<div class="translation">'+escapeHtml(translated)+'</div>':''}</article>`;
 }
 async function loadMessages() {
-  if (!activeConversation) return;
+  if (!activeConversation || messagesLoading) return;
+  messagesLoading = true;
+  try {
   const data = await api(`/api/v1/accounts/${encodeURIComponent(config.accountId)}/conversations/${activeConversation.id}/messages`);
   const list = data.payload || data.data?.payload || [];
   const html = [];
@@ -104,19 +108,77 @@ async function loadMessages() {
   }
   $('messages').innerHTML = html.join('') || '<div class="welcome">此会话暂无消息</div>';
   $('messages').scrollTop = $('messages').scrollHeight;
+  } finally { messagesLoading = false; }
 }
+function cableUrl(){
+  const u=new URL(config.baseUrl); u.protocol=u.protocol==='https:'?'wss:':'ws:';
+  u.pathname=u.pathname.replace(/\/$/,'')+'/cable'; u.search=''; u.hash=''; return u.toString();
+}
+function stopChatSocket(){
+  socketStopped=true; socketSubscribed=false;
+  if(socketReconnectTimer){clearTimeout(socketReconnectTimer);socketReconnectTimer=null;}
+  if(chatSocket){try{chatSocket.close();}catch{} chatSocket=null;}
+}
+function scheduleSocketReconnect(){
+  if(socketStopped||!userPubsubToken)return;
+  if(socketReconnectTimer)clearTimeout(socketReconnectTimer);
+  const delay=Math.min(30000,1000*Math.pow(2,Math.min(socketReconnectAttempt++,5)));
+  setStatus('实时连接断开，正在重连…');
+  socketReconnectTimer=setTimeout(()=>openChatSocket(),delay);
+}
+function handleChatEvent(payload){
+  const event=payload?.event; const data=payload?.data||{};
+  if(event==='message.created'||event==='message.updated'){
+    const conversationId=Number(data.conversation_id||data.conversation?.id||data.conversation?.display_id||0);
+    loadConversations().catch(console.error);
+    if(activeConversation && (!conversationId||conversationId===Number(activeConversation.id))) loadMessages().catch(console.error);
+  } else if(event==='conversation.created'||event==='conversation.status_changed'||event==='conversation.updated'){
+    loadConversations().catch(console.error);
+    if(activeConversation && Number(data.id)===Number(activeConversation.id)) loadMessages().catch(console.error);
+  }
+}
+function openChatSocket(){
+  if(socketStopped||!userPubsubToken)return;
+  try{
+    if(chatSocket){try{chatSocket.close();}catch{}}
+    chatSocket=new WebSocket(cableUrl());
+    chatSocket.onopen=()=>{
+      const identifier={channel:'RoomChannel',pubsub_token:userPubsubToken,account_id:Number(config.accountId),user_id:Number(currentUserId)};
+      chatSocket.send(JSON.stringify({command:'subscribe',identifier:JSON.stringify(identifier)}));
+    };
+    chatSocket.onmessage=(event)=>{
+      let packet;try{packet=JSON.parse(event.data);}catch{return;}
+      if(packet.type==='welcome')return;
+      if(packet.type==='confirm_subscription'){socketSubscribed=true;socketReconnectAttempt=0;setStatus('已连接 · 实时同步',true);return;}
+      if(packet.type==='reject_subscription'){socketSubscribed=false;setStatus('实时订阅被拒绝，使用备用同步');return;}
+      if(packet.type==='ping')return;
+      if(packet.message)handleChatEvent(packet.message);
+    };
+    chatSocket.onerror=()=>{socketSubscribed=false;};
+    chatSocket.onclose=()=>{socketSubscribed=false;if(!socketStopped)scheduleSocketReconnect();};
+  }catch(e){console.error('Chatwoot WebSocket error:',e);scheduleSocketReconnect();}
+}
+async function startRealtime(profile){
+  stopChatSocket(); socketStopped=false;
+  userPubsubToken=profile?.pubsub_token||profile?.data?.pubsub_token||'';
+  currentUserId=profile?.id||profile?.data?.id||null;
+  if(!userPubsubToken||!currentUserId){setStatus('已连接 · 轮询同步',true);return false;}
+  socketReconnectAttempt=0;openChatSocket();return true;
+}
+window.addEventListener('beforeunload',stopChatSocket);
 $('connectBtn').addEventListener('click', async () => {
   config.baseUrl = $('baseUrl').value.trim(); config.token = $('apiToken').value.trim(); config.accountId = $('accountId').value.trim();
   if (!config.baseUrl || !config.token || !config.accountId) return alert('请填写 Chatwoot 地址、Account ID 和 API Token');
   if (!/^\d+$/.test(config.accountId)) return alert('Account ID 必须是数字');
   applySettings();
   try {
-    await api('/api/v1/profile');
+    const profile=await api('/api/v1/profile');
     setStatus('已连接',true);
+    await startRealtime(profile);
     $('loadConversationsBtn').disabled = false;
     await loadConversations();
     if (pollTimer) clearInterval(pollTimer);
-    pollTimer = setInterval(async()=>{try{await loadConversations();if(activeConversation)await loadMessages();}catch(e){console.error(e);}},15000);
+    pollTimer = setInterval(async()=>{try{await loadConversations();if(activeConversation)await loadMessages();}catch(e){console.error(e);}},60000);
   } catch(e) { setStatus('连接失败'); alert('连接失败：'+e.message); }
 });
 $('saveSettingsBtn').addEventListener('click',applySettings);
