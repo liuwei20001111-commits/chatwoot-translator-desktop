@@ -7,6 +7,7 @@ let config = { baseUrl:'', token:'', accountId:'1', engine:'google', key:'', lib
 let conversations = [], activeConversation = null, knownMessageIds = new Set(), pollTimer = null;
 let chatSocket = null, socketReconnectTimer = null, socketReconnectAttempt = 0, socketStopped = false, socketSubscribed = false;
 let userPubsubToken = '', currentUserId = null, messagesLoading = false;
+const unreadCounts = Object.create(null), handledRealtimeMessageIds = new Set();
 const contactLanguages = JSON.parse(localStorage.getItem('cw-contact-languages') || '{}');
 function langKey(){return config.accountId+':'+(activeConversation?activeConversation.id:'');}
 let detectedCustomerLang = null;
@@ -56,7 +57,8 @@ async function translate(text,source,target){return (await translateDetails(text
 function renderConversations() {
   $('conversationList').innerHTML = conversations.map(c => {
     const title = c.meta?.sender?.name || c.contact?.name || c.meta?.assignee?.name || ('会话 #'+c.id);
-    return `<div class="conversation-item ${activeConversation?.id===c.id?'active':''}" data-id="${c.id}"><strong>${escapeHtml(title)}</strong><small>#${c.id} · ${escapeHtml(c.status||'open')}</small></div>`;
+    const unread = Object.prototype.hasOwnProperty.call(unreadCounts,c.id) ? unreadCounts[c.id] : (c.unread_count||0);
+    return `<div class="conversation-item ${activeConversation?.id===c.id?'active':''}" data-id="${c.id}"><strong>${escapeHtml(title)}${unread>0?'<span class="unread-badge">'+unread+'</span>':''}</strong><small>#${c.id} · ${escapeHtml(c.status||'open')}</small></div>`;
   }).join('') || '<p class="empty">暂无会话</p>';
   document.querySelectorAll('.conversation-item').forEach(el => el.addEventListener('click',()=>selectConversation(Number(el.dataset.id))));
 }
@@ -69,6 +71,7 @@ async function loadConversations() {
 async function selectConversation(id) {
   activeConversation = conversations.find(c=>c.id===id); if (!activeConversation) return;
   detectedCustomerLang = null;
+  unreadCounts[id]=0;
   knownMessageIds.clear();
   $('conversationTitle').textContent = activeConversation.meta?.sender?.name || activeConversation.contact?.name || '会话 #'+id;
   $('conversationMeta').textContent = 'Conversation ID: '+id;
@@ -130,6 +133,15 @@ function handleChatEvent(payload){
   const event=payload?.event; const data=payload?.data||{};
   if(event==='message.created'||event==='message.updated'){
     const conversationId=Number(data.conversation_id||data.conversation?.id||data.conversation?.display_id||0);
+    if(event==='message.created' && data.message_type==='incoming' && conversationId && (!activeConversation || conversationId!==Number(activeConversation.id))){
+      const messageKey=String(data.id||data.source_id||conversationId+':'+(data.created_at||''));
+      if(!handledRealtimeMessageIds.has(messageKey)){
+        handledRealtimeMessageIds.add(messageKey);
+        unreadCounts[conversationId]=(unreadCounts[conversationId]||0)+1;
+        if(config.notify) window.desktop.notify({title:'Chatwoot 新消息',body:(data.content||'收到一条新消息').slice(0,120)}).catch(console.error);
+      }
+      renderConversations();
+    }
     loadConversations().catch(console.error);
     if(activeConversation && (!conversationId||conversationId===Number(activeConversation.id))) loadMessages().catch(console.error);
   } else if(event==='conversation.created'||event==='conversation.status_changed'||event==='conversation.updated'){
