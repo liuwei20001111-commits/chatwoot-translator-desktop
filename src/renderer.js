@@ -21,7 +21,59 @@ for (const id of ['myLang','customerLang']) {
 }
 $('myLang').value = config.myLang; $('customerLang').value = config.customerLang;
 
+
 function setStatus(text, ok=false) { $('connectionStatus').textContent = text; $('connectionStatus').style.background = ok ? '#166534' : '#475569'; }
+
+// Persistent embedded Chatwoot browser. Credentials are entered directly into Chatwoot.
+const chatwootWebview = $('chatwootWebview');
+let browserAllowedOrigin = 'https://app.chatwoot.com';
+function setBrowserMode(enabled) {
+  $('browserWorkspace').hidden = !enabled;
+  $('conversationHead').hidden = enabled;
+  $('messages').hidden = enabled;
+  $('replyForm').hidden = enabled;
+  setStatus(enabled ? '网页登录模式' : (config.token ? 'API 模式' : '未连接'), enabled || Boolean(config.token));
+}
+function navigateEmbeddedBrowser() {
+  const raw=$('browserAddress').value.trim(); let target;
+  try { target=new URL(raw); } catch { return alert('请输入有效的 Chatwoot HTTPS 地址。'); }
+  if(target.protocol!=='https:')return alert('网页登录模式只允许 HTTPS 地址。');
+  browserAllowedOrigin=target.origin;
+  chatwootWebview.loadURL(target.toString()).catch(err=>$('browserPageStatus').textContent='网页打开失败：'+err.message);
+}
+$('openBrowserModeBtn').addEventListener('click',()=>{
+  $('browserAddress').value=$('browserUrl').value.trim()||'https://app.chatwoot.com';
+  setBrowserMode(true);navigateEmbeddedBrowser();
+});
+$('returnApiModeBtn').addEventListener('click',()=>setBrowserMode(false));
+$('browserGoBtn').addEventListener('click',navigateEmbeddedBrowser);
+$('browserAddress').addEventListener('keydown',e=>{if(e.key==='Enter')navigateEmbeddedBrowser();});
+$('browserBackBtn').addEventListener('click',()=>{if(chatwootWebview.canGoBack())chatwootWebview.goBack();});
+$('browserForwardBtn').addEventListener('click',()=>{if(chatwootWebview.canGoForward())chatwootWebview.goForward();});
+$('browserReloadBtn').addEventListener('click',()=>chatwootWebview.reload());
+chatwootWebview.addEventListener('will-navigate',e=>{
+  try{const u=new URL(e.url);if(u.protocol!=='https:'||u.origin!==browserAllowedOrigin){e.preventDefault();$('browserPageStatus').textContent='已阻止跳转到不同站点；请确认 Chatwoot 使用同一 HTTPS 域名。';}}catch{e.preventDefault();}
+});
+chatwootWebview.addEventListener('new-window',e=>{e.preventDefault();$('browserPageStatus').textContent='已阻止弹出新窗口，请在当前页面继续操作。';});
+chatwootWebview.addEventListener('did-start-loading',()=>$('browserPageStatus').textContent='正在加载 Chatwoot…');
+chatwootWebview.addEventListener('did-finish-load',()=>{
+  $('browserAddress').value=chatwootWebview.getURL();
+  $('browserPageStatus').textContent='页面已加载：'+chatwootWebview.getTitle();
+});
+chatwootWebview.addEventListener('did-fail-load',e=>{if(e.errorCode!==-3)$('browserPageStatus').textContent='加载失败：'+e.errorDescription;});
+$('captureBrowserPageBtn').addEventListener('click',async()=>{
+  try{
+    const snap=await chatwootWebview.executeJavaScript(`(() => {
+      const text=(document.body?.innerText||'').trim(), selectors=['[data-testid*="message"]','[data-testid*="conversation"]','[class*="message"]','[class*="Message"]'], candidates=[];
+      for(const selector of selectors)for(const node of document.querySelectorAll(selector)){const value=(node.innerText||node.textContent||'').trim();if(value&&value.length<3000&&candidates.length<80)candidates.push({selector,text:value.slice(0,1200)});}
+      return {title:document.title,url:location.href,text:text.slice(0,12000),candidates};
+    })()`);
+    $('browserPageCapture').value=['页面：'+snap.title,'地址：'+snap.url,'','候选消息/会话节点：',...snap.candidates.map((x,i)=>'['+(i+1)+'] '+x.selector+'\\n'+x.text),'','页面可见文本：',snap.text].join('\\n');
+    $('browserPageStatus').textContent='读取完成；结果仅保留在本机窗口内存中。';
+  }catch(err){$('browserPageStatus').textContent='读取失败：'+err.message;}
+});
+$('clearBrowserCaptureBtn').addEventListener('click',()=>{$('browserPageCapture').value='';$('browserPageStatus').textContent='已清空本地读取结果。';});
+
 function api(path, method='GET', body) {
   return window.desktop.request({
     url: config.baseUrl.replace(/\/$/,'') + path,
