@@ -7,7 +7,8 @@ let config = { baseUrl:'', token:'', accountId:'1', engine:'google', key:'', lib
 let conversations = [], activeConversation = null, knownMessageIds = new Set(), pollTimer = null;
 const contactLanguages = JSON.parse(localStorage.getItem('cw-contact-languages') || '{}');
 function langKey(){return config.accountId+':'+(activeConversation?activeConversation.id:'');}
-function customerLang(){return contactLanguages[langKey()]||config.customerLang;}
+let detectedCustomerLang = null;
+function customerLang(){return contactLanguages[langKey()]||detectedCustomerLang||config.customerLang;}
 for (const id of ['myLang','customerLang']) {
   $(id).innerHTML = LANGS.map(([v,n]) => `<option value="${v}">${n}</option>`).join('');
 }
@@ -65,6 +66,7 @@ async function loadConversations() {
 }
 async function selectConversation(id) {
   activeConversation = conversations.find(c=>c.id===id); if (!activeConversation) return;
+  detectedCustomerLang = null;
   knownMessageIds.clear();
   $('conversationTitle').textContent = activeConversation.meta?.sender?.name || activeConversation.contact?.name || '会话 #'+id;
   $('conversationMeta').textContent = 'Conversation ID: '+id;
@@ -91,7 +93,7 @@ async function loadMessages() {
       else {
         const source=contactLanguages[langKey()]||'auto';
         const result=await translateDetails(body,source,config.myLang); translated=result.text;
-        if(result.detected){const found=LANGS.find(([code])=>code.toLowerCase()===result.detected.toLowerCase());if(found)$('detectedLanguageLabel').textContent='最近识别：'+found[1];}
+        if(result.detected){const found=LANGS.find(([code])=>code.toLowerCase()===result.detected.toLowerCase());if(found){detectedCustomerLang=found[0];$('detectedLanguageLabel').textContent='最近识别：'+found[1];}}
       }
     }
     html.push(messageHtml(m,translated));
