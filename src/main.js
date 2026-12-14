@@ -1,7 +1,24 @@
 const { app, BrowserWindow, ipcMain, Notification } = require('electron');
 const path = require('node:path');
+const fs = require('node:fs');
+const crypto = require('node:crypto');
 
 let win;
+const profilesFile = () => path.join(app.getPath('userData'), 'chatwoot-profiles.enc');
+function readProfiles() {
+  if (!fs.existsSync(profilesFile())) return [];
+  const { safeStorage } = require('electron');
+  if (!safeStorage.isEncryptionAvailable()) throw new Error('系统加密服务不可用，无法读取已保存账号');
+  const plain = safeStorage.decryptString(fs.readFileSync(profilesFile()));
+  const data = JSON.parse(plain);
+  return Array.isArray(data) ? data : [];
+}
+function writeProfiles(profiles) {
+  const { safeStorage } = require('electron');
+  if (!safeStorage.isEncryptionAvailable()) throw new Error('当前系统不支持安全凭据存储，请勿保存 Token');
+  fs.mkdirSync(app.getPath('userData'), { recursive: true });
+  fs.writeFileSync(profilesFile(), safeStorage.encryptString(JSON.stringify(profiles)), { mode: 0o600 });
+}
 function createWindow() {
   win = new BrowserWindow({
     width: 1280, height: 820, minWidth: 980, minHeight: 650,
@@ -41,3 +58,15 @@ ipcMain.handle('notify:message', (_event, payload = {}) => {
   }).show();
   return true;
 });
+
+ipcMain.handle('profiles:list', () => readProfiles().map(({id,name,baseUrl,accountId}) => ({id,name,baseUrl,accountId})));
+ipcMain.handle('profiles:save', (_event, p = {}) => {
+  const { name, baseUrl, accountId, token } = p;
+  if (!name?.trim() || !baseUrl?.trim() || !/^https?:\\/\\//i.test(baseUrl) || !/^\\d+$/.test(String(accountId || '')) || !token?.trim()) throw new Error('请填写有效名称、Chatwoot 地址、数字 Account ID 和 API Token');
+  const list = readProfiles(); const id = p.id || crypto.randomUUID(); const i = list.findIndex(x => x.id === id);
+  const item = {id, name:name.trim(), baseUrl:baseUrl.trim().replace(/\\/$/, ''), accountId:String(accountId), token:token.trim()};
+  if (i >= 0) list[i] = item; else list.push(item); writeProfiles(list);
+  return {id:item.id,name:item.name,baseUrl:item.baseUrl,accountId:item.accountId};
+});
+ipcMain.handle('profiles:get', (_event, id) => { const p = readProfiles().find(x => x.id === id); if (!p) throw new Error('找不到该账号配置'); return p; });
+ipcMain.handle('profiles:delete', (_event, id) => { writeProfiles(readProfiles().filter(x => x.id !== id)); return true; });
