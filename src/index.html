@@ -44,6 +44,8 @@
       </section>
       <section class="panel">
         <h2>收件箱</h2>
+        <input id="conversationSearch" type="search" placeholder="搜索联系人或会话…" disabled>
+        <label>会话状态<select id="conversationStatus" disabled><option value="all">全部状态</option><option value="open">处理中</option><option value="pending">待处理</option><option value="resolved">已解决</option></select></label>
         <button id="loadConversationsBtn" class="secondary" disabled>刷新会话列表</button>
         <div id="conversationList" class="conversation-list"><p class="empty">连接后加载会话</p></div>
       </section>
@@ -55,7 +57,7 @@
       </div>
       <div id="messages" class="messages"><div class="welcome">连接 Chatwoot 并选择会话，开始查看双语消息。</div></div>
       <form id="replyForm" class="composer">
-        <textarea id="replyText" placeholder="输入回复内容…" rows="3" disabled></textarea><div class="preview-tools"><button id="previewTranslationBtn" class="secondary" type="button" disabled>翻译预览</button><span>译文可在发送前手动修改</span></div><label class="translated-label">译文（可编辑）<textarea id="translatedReply" placeholder="翻译结果将在这里显示…" rows="2" disabled></textarea></label>
+        <textarea id="replyText" placeholder="输入回复内容…" rows="3" disabled></textarea><div class="quick-reply-tools"><label>快捷回复<select id="quickReplySelect" disabled><option value="">选择快捷回复</option></select></label><button id="addQuickReplyBtn" class="secondary" type="button" disabled>管理模板</button></div><div class="preview-tools"><button id="previewTranslationBtn" class="secondary" type="button" disabled>翻译预览</button><span>译文可在发送前手动修改</span></div><label class="translated-label">译文（可编辑）<textarea id="translatedReply" placeholder="翻译结果将在这里显示…" rows="2" disabled></textarea></label>
         <div class="composer-bottom"><span id="translationPreview">发送前可预览翻译</span><button class="secondary" type="submit" disabled id="sendBtn">发送原文</button><button class="primary" type="button" disabled id="sendTranslatedBtn">发送译文</button></div>
       </form>
     </section>
