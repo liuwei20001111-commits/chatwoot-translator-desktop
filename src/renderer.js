@@ -5,6 +5,7 @@ const LANGS = [
 ];
 let config = { baseUrl:'', token:'', accountId:'1', engine:'google', key:'', libreUrl:'https://libretranslate.com', myLang:'zh-CN', customerLang:'en', auto:true, notify:true };
 let conversations = [], activeConversation = null, knownMessageIds = new Set(), pollTimer = null;
+let currentMessages = [];
 let accountAgents = [], accountTeams = [];
 let chatSocket = null, socketReconnectTimer = null, socketReconnectAttempt = 0, socketStopped = false, socketSubscribed = false;
 let userPubsubToken = '', currentUserId = null, messagesLoading = false, messagesRefreshQueued = false;
@@ -68,7 +69,9 @@ function renderConversations() {
   $('conversationList').innerHTML = filtered.map(c => {
     const title = c.meta?.sender?.name || c.contact?.name || c.meta?.assignee?.name || ('会话 #'+c.id);
     const unread = Object.prototype.hasOwnProperty.call(unreadCounts,c.id) ? unreadCounts[c.id] : (c.unread_count||0);
-    return `<div class="conversation-item ${activeConversation?.id===c.id?'active':''}" data-id="${c.id}"><strong>${escapeHtml(title)}${unread>0?'<span class="unread-badge">'+unread+'</span>':''}</strong><small>#${c.id} · ${escapeHtml(c.status||'open')}</small></div>`;
+    const priority = c.priority ? ({urgent:'紧急',high:'高',medium:'普通',low:'低'}[c.priority] || c.priority) : '普通优先级';
+    const owner = c.meta?.assignee?.name || c.meta?.team?.name || '未分配';
+    return `<div class="conversation-item ${activeConversation?.id===c.id?'active':''}" data-id="${c.id}"><strong>${escapeHtml(title)}${unread>0?'<span class="unread-badge">'+unread+'</span>':''}</strong><small>#${c.id} · ${escapeHtml(c.status||'open')} · ${escapeHtml(priority)}</small><small class="conversation-owner">${escapeHtml(owner)}</small></div>`;
   }).join('') || '<p class="empty">暂无会话</p>';
   document.querySelectorAll('.conversation-item').forEach(el => el.addEventListener('click',()=>selectConversation(Number(el.dataset.id))));
 }
@@ -114,7 +117,7 @@ async function selectConversation(id) {
   $('conversationPriority').value = activeConversation.priority || '';
   $('conversationActionStatus').disabled = false; $('updateStatusBtn').disabled = false; $('assigneeId').disabled = accountAgents.length===0; $('teamId').disabled = accountTeams.length===0; $('assignConversationBtn').disabled = false; $('conversationPriority').disabled = false; $('updatePriorityBtn').disabled = false;
   renderContactLanguage();
-  $('replyText').disabled = false; $('sendBtn').disabled = false; $('sendTranslatedBtn').disabled = false; $('translatedReply').disabled = false; $('previewTranslationBtn').disabled = false; $('refreshMessagesBtn').disabled = false;
+  $('replyText').disabled = false; $('sendBtn').disabled = false; $('sendTranslatedBtn').disabled = false; $('translatedReply').disabled = false; $('previewTranslationBtn').disabled = false; $('refreshMessagesBtn').disabled = false; $('exportMessagesBtn').disabled = false;
   renderConversations(); await loadMessages();
 }
 function messageHtml(m, translated) {
@@ -131,6 +134,7 @@ async function loadMessages() {
   const data = await api(`/api/v1/accounts/${encodeURIComponent(config.accountId)}/conversations/${requestedConversationId}/messages`);
   if (!activeConversation || activeConversation.id !== requestedConversationId) return;
   const list = data.payload || data.data?.payload || [];
+  currentMessages = list.slice();
   const html = [];
   for (const m of list) {
     const body = m.content || '';
@@ -316,7 +320,24 @@ $('quickReplySelect')?.addEventListener('change',e=>{
 $('addQuickReplyBtn')?.addEventListener('click',manageQuickReplies);
 renderQuickReplies();
 
+
 $('refreshMessagesBtn').addEventListener('click',()=>loadMessages().catch(e=>alert(e.message)));
+function exportConversationMessages(){
+  if(!activeConversation || !currentMessages.length)return alert('当前会话没有可导出的聊天记录。');
+  const rows=[['会话ID','消息ID','时间','方向','发送者','消息内容']];
+  for(const m of currentMessages){
+    const outgoing=m.message_type==='outgoing'||m.message_type===1;
+    rows.push([activeConversation.id,m.id||'',m.created_at||'',outgoing?'我方':'客户',m.sender?.name||'',m.content||m.processed_message_content||'']);
+  }
+  const csv='\\uFEFF'+rows.map(row=>row.map(value=>'"'+String(value??'').replace(/"/g,'""')+'"').join(',')).join('\\r\\n');
+  const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});
+  const url=URL.createObjectURL(blob); const link=document.createElement('a');
+  link.href=url; link.download='chatwoot-conversation-'+activeConversation.id+'.csv';
+  document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
+  $('sendStatus').textContent='聊天记录 CSV 已导出';
+}
+$('exportMessagesBtn')?.addEventListener('click',exportConversationMessages);
+
 
 $('updateStatusBtn')?.addEventListener('click',async()=>{
   if(!activeConversation)return;
