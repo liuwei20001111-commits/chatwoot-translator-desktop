@@ -9,6 +9,7 @@ let chatSocket = null, socketReconnectTimer = null, socketReconnectAttempt = 0, 
 let userPubsubToken = '', currentUserId = null, messagesLoading = false, messagesRefreshQueued = false;
 const unreadCounts = Object.create(null), handledRealtimeMessageIds = new Set();
 const contactLanguages = JSON.parse(localStorage.getItem('cw-contact-languages') || '{}');
+let quickReplies = JSON.parse(localStorage.getItem('cw-quick-replies') || '[]');
 function langKey(){return config.accountId+':'+(activeConversation?activeConversation.id:'');}
 let detectedCustomerLang = null;
 function customerLang(){return contactLanguages[langKey()]||detectedCustomerLang||config.customerLang;}
@@ -55,7 +56,14 @@ async function translateDetails(text, source, target) {
 async function translate(text,source,target){return (await translateDetails(text,source,target)).text;}
 
 function renderConversations() {
-  $('conversationList').innerHTML = conversations.map(c => {
+  const query = ($('conversationSearch')?.value || '').trim().toLowerCase();
+  const status = $('conversationStatus')?.value || 'all';
+  const filtered = conversations.filter(c => {
+    const title = c.meta?.sender?.name || c.contact?.name || c.meta?.assignee?.name || ('会话 #'+c.id);
+    const haystack = [title,c.id,c.contact?.email,c.contact?.phone_number].join(' ').toLowerCase();
+    return (!query || haystack.includes(query)) && (status === 'all' || c.status === status);
+  });
+  $('conversationList').innerHTML = filtered.map(c => {
     const title = c.meta?.sender?.name || c.contact?.name || c.meta?.assignee?.name || ('会话 #'+c.id);
     const unread = Object.prototype.hasOwnProperty.call(unreadCounts,c.id) ? unreadCounts[c.id] : (c.unread_count||0);
     return `<div class="conversation-item ${activeConversation?.id===c.id?'active':''}" data-id="${c.id}"><strong>${escapeHtml(title)}${unread>0?'<span class="unread-badge">'+unread+'</span>':''}</strong><small>#${c.id} · ${escapeHtml(c.status||'open')}</small></div>`;
@@ -194,6 +202,7 @@ $('connectBtn').addEventListener('click', async () => {
     setStatus('已连接',true);
     await startRealtime(profile);
     $('loadConversationsBtn').disabled = false;
+    $('conversationSearch').disabled = false; $('conversationStatus').disabled = false; $('quickReplySelect').disabled = false; $('addQuickReplyBtn').disabled = false;
     await loadConversations();
     if (pollTimer) clearInterval(pollTimer);
     pollTimer = setInterval(async()=>{try{await loadConversations();if(activeConversation)await loadMessages();}catch(e){console.error(e);}},60000);
@@ -201,6 +210,34 @@ $('connectBtn').addEventListener('click', async () => {
 });
 $('saveSettingsBtn').addEventListener('click',applySettings);
 $('loadConversationsBtn').addEventListener('click',()=>loadConversations().catch(e=>alert(e.message)));
+$('conversationSearch')?.addEventListener('input',renderConversations);
+$('conversationStatus')?.addEventListener('change',renderConversations);
+function renderQuickReplies(){
+  const select=$('quickReplySelect'); if(!select)return;
+  select.innerHTML='<option value="">选择快捷回复</option>'+quickReplies.map((item,i)=>'<option value="'+i+'">'+escapeHtml(item.title)+'</option>').join('');
+}
+function manageQuickReplies(){
+  const action=prompt('输入操作：add 添加模板，delete 删除模板，cancel 取消','add');
+  if(!action||action==='cancel')return;
+  if(action==='add'){
+    const title=prompt('模板名称，例如：欢迎语'); if(!title)return;
+    const content=prompt('模板内容：'); if(!content)return;
+    quickReplies.push({title:title.trim(),content:content.trim()});
+  }else if(action==='delete'){
+    if(!quickReplies.length)return alert('目前没有快捷回复模板。');
+    const list=quickReplies.map((x,i)=>(i+1)+'. '+x.title).join('\n');
+    const n=Number(prompt('输入要删除的模板编号：\n'+list));
+    if(!Number.isInteger(n)||n<1||n>quickReplies.length)return;
+    quickReplies.splice(n-1,1);
+  }else{return alert('请输入 add、delete 或 cancel。');}
+  localStorage.setItem('cw-quick-replies',JSON.stringify(quickReplies)); renderQuickReplies();
+}
+$('quickReplySelect')?.addEventListener('change',e=>{
+  const item=quickReplies[Number(e.target.value)]; if(item){$('replyText').value=item.content;$('replyText').focus();}
+});
+$('addQuickReplyBtn')?.addEventListener('click',manageQuickReplies);
+renderQuickReplies();
+
 $('refreshMessagesBtn').addEventListener('click',()=>loadMessages().catch(e=>alert(e.message)));
 $('replyForm').addEventListener('submit',async e=>{
   e.preventDefault(); const content=$('replyText').value.trim(); if(!content||!activeConversation)return;
