@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chatwoot Translator Desktop</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div><div class="brand">CW <span>Translator</span></div><small>Chatwoot 多语言桌面助手</small></div>
+    <div class="status" id="connectionStatus">未连接</div>
+  </header>
+  <main>
+    <aside class="sidebar">
+      <section class="panel">
+        <h2>连接设置</h2>
+        <label>Chatwoot 地址<input id="baseUrl" placeholder="https://app.chatwoot.com"></label>
+        <label>API 访问令牌<input id="apiToken" type="password" placeholder="粘贴 Chatwoot API access token"></label>
+        <button id="connectBtn" class="primary">连接 Chatwoot</button>
+        <p class="hint">令牌仅保存在当前窗口内存中，关闭应用后需要重新输入。</p>
+      </section>
+      <section class="panel">
+        <h2>翻译设置</h2>
+        <label>翻译引擎<select id="engine">
+          <option value="google">Google Cloud Translation</option>
+          <option value="deepl">DeepL</option>
+          <option value="libre">LibreTranslate</option>
+        </select></label>
+        <label>翻译 API Key<input id="translationKey" type="password" placeholder="按所选服务填写"></label>
+        <label>LibreTranslate 地址<input id="libreUrl" placeholder="https://libretranslate.com"></label>
+        <div class="two">
+          <label>我的语言<select id="myLang"></select></label>
+          <label>客户语言<select id="customerLang"></select></label>
+        </div>
+        <label class="check"><input id="autoTranslate" type="checkbox" checked> 自动翻译新消息</label>
+        <label class="check"><input id="desktopNotify" type="checkbox" checked> 桌面消息通知</label>
+        <button id="saveSettingsBtn" class="secondary">应用设置</button>
+      </section>
+      <section class="panel">
+        <h2>收件箱</h2>
+        <button id="loadConversationsBtn" class="secondary" disabled>刷新会话列表</button>
+        <div id="conversationList" class="conversation-list"><p class="empty">连接后加载会话</p></div>
+      </section>
+    </aside>
+    <section class="workspace">
+      <div class="conversation-head">
+        <div><h2 id="conversationTitle">选择一个会话</h2><p id="conversationMeta">会话消息将在这里显示</p></div>
+        <button id="refreshMessagesBtn" class="secondary" disabled>刷新消息</button>
+      </div>
+      <div id="messages" class="messages"><div class="welcome">连接 Chatwoot 并选择会话，开始查看双语消息。</div></div>
+      <form id="replyForm" class="composer">
+        <textarea id="replyText" placeholder="输入回复内容…" rows="3" disabled></textarea>
+        <div class="composer-bottom"><span id="translationPreview">发送前可预览翻译</span><button class="primary" type="submit" disabled id="sendBtn">发送消息</button></div>
+      </form>
+    </section>
+  </main>
+</div>
+<script src="renderer.js"></script>
+</body>
+</html>
