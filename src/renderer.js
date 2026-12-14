@@ -194,6 +194,13 @@ async function startRealtime(profile){
 }
 window.addEventListener('beforeunload',stopChatSocket);
 $('connectBtn').addEventListener('click', async () => {
+  stopChatSocket();
+  if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+  activeConversation = null; knownMessageIds.clear(); messagesRefreshQueued = false;
+  $('messages').innerHTML = '<div class="welcome">正在连接工作区…</div>';
+  $('conversationTitle').textContent = '选择一个会话'; $('conversationMeta').textContent = '会话消息将在这里显示';
+  $('replyText').disabled = true; $('translatedReply').disabled = true; $('sendBtn').disabled = true; $('sendTranslatedBtn').disabled = true; $('retrySendBtn').disabled = true;
+  setStatus('正在连接…');
   config.baseUrl = $('baseUrl').value.trim(); config.token = $('apiToken').value.trim(); config.accountId = $('accountId').value.trim();
   if (!config.baseUrl || !config.token || !config.accountId) return alert('请填写 Chatwoot 地址、Account ID 和 API Token');
   if (!/^\d+$/.test(config.accountId)) return alert('Account ID 必须是数字');
@@ -321,7 +328,7 @@ $('saveProfileBtn').addEventListener('click', async () => {
 });
 $('loadProfileBtn').addEventListener('click', async () => {
   const id = $('profileSelect').value; if (!id) return alert('请先选择一个已保存账号。');
-  try { const p = await window.desktop.getProfile(id); $('profileName').value=p.name; $('baseUrl').value=p.baseUrl; $('accountId').value=p.accountId; $('apiToken').value=p.token; } catch(e) { alert('载入失败：'+e.message); }
+  try { const p = await window.desktop.getProfile(id); $('profileName').value=p.name; $('baseUrl').value=p.baseUrl; $('accountId').value=p.accountId; $('apiToken').value=p.token; $('connectBtn').click(); } catch(e) { alert('载入失败：'+e.message); }
 });
 $('deleteProfileBtn').addEventListener('click', async () => {
   const id = $('profileSelect').value; if (!id) return alert('请先选择一个已保存账号。');
