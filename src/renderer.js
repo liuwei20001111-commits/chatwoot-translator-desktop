@@ -133,7 +133,7 @@ function handleChatEvent(payload){
   const event=payload?.event; const data=payload?.data||{};
   if(event==='message.created'||event==='message.updated'){
     const conversationId=Number(data.conversation_id||data.conversation?.id||data.conversation?.display_id||0);
-    if(event==='message.created' && data.message_type==='incoming' && conversationId && (!activeConversation || conversationId!==Number(activeConversation.id))){
+    if(event==='message.created' && (data.message_type==='incoming'||data.message_type===0) && conversationId && (!activeConversation || conversationId!==Number(activeConversation.id))){
       const messageKey=String(data.id||data.source_id||conversationId+':'+(data.created_at||''));
       if(!handledRealtimeMessageIds.has(messageKey)){
         handledRealtimeMessageIds.add(messageKey);
