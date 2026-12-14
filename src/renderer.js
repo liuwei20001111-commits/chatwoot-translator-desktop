@@ -1,0 +1,112 @@
+const $ = (id) => document.getElementById(id);
+const LANGS = [
+  ['zh-CN','中文'],['en','English'],['es','Español'],['fr','Français'],
+  ['id','Bahasa Indonesia'],['pt','Português'],['tr','Türkçe'],['ar','العربية']
+];
+let config = { baseUrl:'', token:'', engine:'google', key:'', libreUrl:'https://libretranslate.com', myLang:'zh-CN', customerLang:'en', auto:true, notify:true };
+let conversations = [], activeConversation = null, knownMessageIds = new Set(), pollTimer = null;
+for (const id of ['myLang','customerLang']) {
+  $(id).innerHTML = LANGS.map(([v,n]) => `<option value="${v}">${n}</option>`).join('');
+}
+$('myLang').value = config.myLang; $('customerLang').value = config.customerLang;
+
+function setStatus(text, ok=false) { $('connectionStatus').textContent = text; $('connectionStatus').style.background = ok ? '#166534' : '#475569'; }
+function api(path, method='GET', body) {
+  return window.desktop.request({
+    url: config.baseUrl.replace(/\/$/,'') + path,
+    method, headers: { api_access_token: config.token, 'Content-Type':'application/json' },
+    body
+  });
+}
+function applySettings() {
+  config.engine = $('engine').value; config.key = $('translationKey').value;
+  config.libreUrl = $('libreUrl').value || 'https://libretranslate.com';
+  config.myLang = $('myLang').value; config.customerLang = $('customerLang').value;
+  config.auto = $('autoTranslate').checked; config.notify = $('desktopNotify').checked;
+  $('translationPreview').textContent = '翻译设置已应用';
+}
+async function translate(text, source, target) {
+  if (!text || source === target) return text;
+  try {
+    if (config.engine === 'google') {
+      if (!config.key) throw new Error('请填写 Google Cloud Translation API Key');
+      const r = await window.desktop.request({url:'https://translation.googleapis.com/language/translate/v2?key='+encodeURIComponent(config.key),method:'POST',headers:{'Content-Type':'application/json'},body:{q:text,source,target,format:'text'}});
+      return r.data?.translations?.[0]?.translatedText || text;
+    }
+    if (config.engine === 'deepl') {
+      if (!config.key) throw new Error('请填写 DeepL API Key');
+      const isFree = config.key.endsWith(':fx');
+      const r = await window.desktop.request({url:isFree?'https://api-free.deepl.com/v2/translate':'https://api.deepl.com/v2/translate',method:'POST',headers:{Authorization:'DeepL-Auth-Key '+config.key,'Content-Type':'application/json'},body:{text:[text],source_lang:source.toUpperCase().split('-')[0],target_lang:target.toUpperCase().split('-')[0]}});
+      return r.translations?.[0]?.text || text;
+    }
+    const r = await window.desktop.request({url:config.libreUrl.replace(/\/$/,'')+'/translate',method:'POST',headers:{'Content-Type':'application/json'},body:{q:text,source,target,format:'text'}});
+    return r.translatedText || text;
+  } catch (e) { console.error('Translation failed:',e); return '翻译失败：'+e.message; }
+}
+function renderConversations() {
+  $('conversationList').innerHTML = conversations.map(c => {
+    const title = c.meta?.sender?.name || c.contact?.name || c.meta?.assignee?.name || ('会话 #'+c.id);
+    return `<div class="conversation-item ${activeConversation?.id===c.id?'active':''}" data-id="${c.id}"><strong>${escapeHtml(title)}</strong><small>#${c.id} · ${escapeHtml(c.status||'open')}</small></div>`;
+  }).join('') || '<p class="empty">暂无会话</p>';
+  document.querySelectorAll('.conversation-item').forEach(el => el.addEventListener('click',()=>selectConversation(Number(el.dataset.id))));
+}
+function escapeHtml(s='') { return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+async function loadConversations() {
+  const data = await api('/api/v1/accounts/1/conversations?status=all&assignee_type=all');
+  conversations = data.data?.payload || data.payload || [];
+  renderConversations();
+}
+async function selectConversation(id) {
+  activeConversation = conversations.find(c=>c.id===id); if (!activeConversation) return;
+  knownMessageIds.clear();
+  $('conversationTitle').textContent = activeConversation.meta?.sender?.name || activeConversation.contact?.name || '会话 #'+id;
+  $('conversationMeta').textContent = 'Conversation ID: '+id;
+  $('replyText').disabled = false; $('sendBtn').disabled = false; $('refreshMessagesBtn').disabled = false;
+  renderConversations(); await loadMessages();
+}
+function messageHtml(m, translated) {
+  const outgoing = m.message_type === 'outgoing' || m.message_type === 1;
+  const body = m.content || m.processed_message_content || '';
+  return `<article class="message ${outgoing?'outgoing':''}"><div class="meta">${outgoing?'我方':'客户'} · ${escapeHtml(m.created_at||'')}</div><div>${escapeHtml(body)}</div>${translated && translated!==body ? '<div class="translation">'+escapeHtml(translated)+'</div>':''}</article>`;
+}
+async function loadMessages() {
+  if (!activeConversation) return;
+  const data = await api('/api/v1/accounts/1/conversations/'+activeConversation.id+'/messages');
+  const list = data.payload || data.data?.payload || [];
+  const html = [];
+  for (const m of list) {
+    const body = m.content || '';
+    const isOutgoing = m.message_type === 'outgoing' || m.message_type === 1;
+    const translated = config.auto ? await translate(body,isOutgoing?config.myLang:config.customerLang,isOutgoing?config.customerLang:config.myLang) : '';
+    html.push(messageHtml(m,translated));
+    if (m.id && !knownMessageIds.has(m.id)) {
+      if (knownMessageIds.size && !isOutgoing && config.notify) await window.desktop.notify({title:'Chatwoot 新消息',body:(body||'').slice(0,120)});
+      knownMessageIds.add(m.id);
+    }
+  }
+  $('messages').innerHTML = html.join('') || '<div class="welcome">此会话暂无消息</div>';
+  $('messages').scrollTop = $('messages').scrollHeight;
+}
+$('connectBtn').addEventListener('click', async () => {
+  config.baseUrl = $('baseUrl').value.trim(); config.token = $('apiToken').value.trim();
+  if (!config.baseUrl || !config.token) return alert('请填写 Chatwoot 地址和 API Token');
+  applySettings();
+  try {
+    await api('/api/v1/profile');
+    setStatus('已连接',true);
+    $('loadConversationsBtn').disabled = false;
+    await loadConversations();
+    if (pollTimer) clearInterval(pollTimer);
+    pollTimer = setInterval(async()=>{try{await loadConversations();if(activeConversation)await loadMessages();}catch(e){console.error(e);}},15000);
+  } catch(e) { setStatus('连接失败'); alert('连接失败：'+e.message); }
+});
+$('saveSettingsBtn').addEventListener('click',applySettings);
+$('loadConversationsBtn').addEventListener('click',()=>loadConversations().catch(e=>alert(e.message)));
+$('refreshMessagesBtn').addEventListener('click',()=>loadMessages().catch(e=>alert(e.message)));
+$('replyForm').addEventListener('submit',async e=>{
+  e.preventDefault(); const content=$('replyText').value.trim(); if(!content||!activeConversation)return;
+  try {
+    await api('/api/v1/accounts/1/conversations/'+activeConversation.id+'/messages','POST',{content,message_type:'outgoing',private:false});
+    $('replyText').value=''; await loadMessages();
+  } catch(err) { alert('发送失败：'+err.message); }
+});
