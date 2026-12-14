@@ -58,7 +58,7 @@
       <div id="messages" class="messages"><div class="welcome">连接 Chatwoot 并选择会话，开始查看双语消息。</div></div>
       <form id="replyForm" class="composer">
         <textarea id="replyText" placeholder="输入回复内容…" rows="3" disabled></textarea><div class="quick-reply-tools"><label>快捷回复<select id="quickReplySelect" disabled><option value="">选择快捷回复</option></select></label><button id="addQuickReplyBtn" class="secondary" type="button" disabled>管理模板</button></div><div class="preview-tools"><button id="previewTranslationBtn" class="secondary" type="button" disabled>翻译预览</button><span>译文可在发送前手动修改</span></div><label class="translated-label">译文（可编辑）<textarea id="translatedReply" placeholder="翻译结果将在这里显示…" rows="2" disabled></textarea></label>
-        <div class="composer-bottom"><span id="translationPreview">发送前可预览翻译</span><button class="secondary" type="submit" disabled id="sendBtn">发送原文</button><button class="primary" type="button" disabled id="sendTranslatedBtn">发送译文</button></div>
+        <div class="composer-bottom"><span id="translationPreview">发送前可预览翻译</span><span id="sendStatus" class="send-status" role="status">就绪</span><button class="secondary" type="submit" disabled id="sendBtn">发送原文</button><button class="primary" type="button" disabled id="sendTranslatedBtn">发送译文</button><button class="secondary" type="button" disabled id="retrySendBtn">重试发送</button></div>
       </form>
     </section>
   </main>
