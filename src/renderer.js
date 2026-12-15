@@ -64,12 +64,75 @@ chatwootWebview.addEventListener('did-fail-load',e=>{if(e.errorCode!==-3)$('brow
 $('captureBrowserPageBtn').addEventListener('click',async()=>{
   try{
     const snap=await chatwootWebview.executeJavaScript(`(() => {
-      const text=(document.body?.innerText||'').trim(), selectors=['[data-testid*="message"]','[data-testid*="conversation"]','[class*="message"]','[class*="Message"]'], candidates=[];
-      for(const selector of selectors)for(const node of document.querySelectorAll(selector)){const value=(node.innerText||node.textContent||'').trim();if(value&&value.length<3000&&candidates.length<80)candidates.push({selector,text:value.slice(0,1200)});}
-      return {title:document.title,url:location.href,text:text.slice(0,12000),candidates};
+      const clean = value => String(value || '').replace(/\\s+/g, ' ').trim();
+      const visible = node => {
+        const r=node.getBoundingClientRect(), s=getComputedStyle(node);
+        return r.width>0 && r.height>0 && s.display!=='none' && s.visibility!=='hidden';
+      };
+      const attr = (node, name) => node.getAttribute(name) || '';
+      const path = location.pathname;
+      const accountId = path.match(/\\/accounts\\/(\\d+)/)?.[1] || '';
+      const conversationId = path.match(/\\/conversations\\/(\\d+)/)?.[1] || '';
+      const messageSelectors = ['[data-testid*="message"]','[data-message-id]','[class*="message"]','[class*="Message"]'];
+      const seen = new Set(), messages = [];
+      for (const selector of messageSelectors) {
+        for (const node of document.querySelectorAll(selector)) {
+          if (!visible(node) || seen.has(node)) continue;
+          seen.add(node);
+          const value = clean(node.innerText || node.textContent);
+          if (!value || value.length > 1800 || messages.length >= 35) continue;
+          const cls = typeof node.className === 'string' ? node.className : '';
+          messages.push({
+            selector, tag: node.tagName.toLowerCase(), className: cls.slice(0,180),
+            testid: attr(node,'data-testid'), messageId: attr(node,'data-message-id'),
+            text: value.slice(0,900)
+          });
+        }
+      }
+      const composerSelectors = ['textarea','[contenteditable="true"]','[role="textbox"]','[data-testid*="composer"]'];
+      const composers = [], composerSeen = new Set();
+      for (const selector of composerSelectors) for (const node of document.querySelectorAll(selector)) {
+        if (!visible(node) || composerSeen.has(node)) continue;
+        composerSeen.add(node);
+        composers.push({
+          selector, tag: node.tagName.toLowerCase(), role: attr(node,'role'),
+          ariaLabel: attr(node,'aria-label'), placeholder: attr(node,'placeholder'),
+          className: (typeof node.className==='string'?node.className:'').slice(0,180),
+          contenteditable: attr(node,'contenteditable'), testid: attr(node,'data-testid'),
+          disabled: Boolean(node.disabled), text: clean(node.innerText || node.value).slice(0,160)
+        });
+      }
+      const buttons = [...document.querySelectorAll('button,[role="button"]')].filter(visible).slice(-35).map(node=>({
+        text: clean(node.innerText || node.textContent).slice(0,100),
+        ariaLabel: attr(node,'aria-label'), title: attr(node,'title'),
+        testid: attr(node,'data-testid'), disabled: Boolean(node.disabled)
+      }));
+      return {
+        title:document.title,url:location.href,accountId,conversationId,
+        messages,composers,buttons,
+        visibleText:clean(document.body?.innerText).slice(0,6500)
+      };
     })()`);
-    $('browserPageCapture').value=['页面：'+snap.title,'地址：'+snap.url,'','候选消息/会话节点：',...snap.candidates.map((x,i)=>'['+(i+1)+'] '+x.selector+'\\n'+x.text),'','页面可见文本：',snap.text].join('\\n');
-    $('browserPageStatus').textContent='读取完成；结果仅保留在本机窗口内存中。';
+    const lines = [
+      '页面：'+snap.title,
+      '地址：'+snap.url,
+      'Account ID：'+(snap.accountId||'未识别'),
+      'Conversation ID：'+(snap.conversationId||'未识别'),
+      '',
+      '消息候选节点（含系统提示，需结合内容判断）：',
+      ...snap.messages.map((x,i)=>'['+(i+1)+'] '+x.selector+' | '+x.tag+' | class='+x.className+' | testid='+x.testid+' | messageId='+x.messageId+'\\n'+x.text),
+      '',
+      '回复输入框候选：',
+      ...snap.composers.map((x,i)=>'['+(i+1)+'] '+JSON.stringify(x)),
+      '',
+      '可见按钮候选：',
+      ...snap.buttons.map((x,i)=>'['+(i+1)+'] '+JSON.stringify(x)),
+      '',
+      '页面可见文本：',
+      snap.visibleText
+    ];
+    $('browserPageCapture').value=lines.join('\\n');
+    $('browserPageStatus').textContent='会话诊断读取完成；内容仅显示在本机，不会上传或发送。';
   }catch(err){$('browserPageStatus').textContent='读取失败：'+err.message;}
 });
 $('clearBrowserCaptureBtn').addEventListener('click',()=>{$('browserPageCapture').value='';$('browserPageStatus').textContent='已清空本地读取结果。';});
